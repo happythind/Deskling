@@ -88,6 +88,24 @@ final class SoundSynthesizer {
 
         case .grab:
             return makeTone(duration: 0.09, startFreq: 420, endFreq: 690, amp: 0.20, noiseMix: 0.0, sampleRate: sr)
+
+        case .chaiSip:
+            return makeTone(duration: 0.16, startFreq: 380, endFreq: 540, amp: 0.14, noiseMix: 0.35, sampleRate: sr)
+
+        case .discoBeat:
+            return makeDoubleChirp(baseFreq: 660, sampleRate: sr)
+
+        case .paintPop:
+            return makeTone(duration: 0.055, startFreq: 540, endFreq: 860, amp: 0.14, noiseMix: 0.10, sampleRate: sr)
+
+        case .fishCatch:
+            return makeDoubleChirp(baseFreq: 780, sampleRate: sr)
+
+        case .tripBoing:
+            return makeTone(duration: 0.19, startFreq: 520, endFreq: 210, amp: 0.22, noiseMix: 0.05, sampleRate: sr)
+
+        case .pushupPop:
+            return makeTone(duration: 0.06, startFreq: 290, endFreq: 390, amp: 0.11, noiseMix: 0.10, sampleRate: sr)
         }
     }
 

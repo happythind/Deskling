@@ -17,15 +17,21 @@ Deskling brings adorable, ultra-lightweight little characters onto your live Mac
 - **True Screen & UI Awareness:**
   - Automatically walks on every visible macOS window (`CGWindowListCopyWindowInfo`) and the Dock.
   - Optional macOS Accessibility support (`AXUIElement`) lets Desklings discover and hop onto **buttons, search bars, and boxes** inside your active app.
-- **Autonomous Mini-Journeys & Funny Antics:**
+- **Autonomous Mini-Journeys & Hilarious Creative Antics:**
   - Reacts immediately when you open a new window.
   - Ballistic jump physics to leap from taller boxes down to lower boxes (with automatic mini-parachute on high drops!).
   - Eating snacks/roti on ledges with falling crumbs.
+  - **☕ Chai Break:** Sips steaming masala chai for a temporary speed boost!
+  - **🪩 Disco / Bhangra Party:** Drops a shimmering overhead disco ball and dances — nearby buddies join in!
+  - **🎣 Ledge Fishing:** Casts a tiny bamboo rod off a window edge and reels up a golden fish!
+  - **🔍 Detective Mode:** Inspects buttons & boxes with a magnifying glass.
+  - **🎨 Ledge Painter:** Puts on a red beret and paints colorful sparkles.
+  - **💪 Mini Push-ups & 💫 Comic Trips:** Tiny ledge workouts with sweat drops and occasional funny stumbles.
   - Cheeky edge bathroom gag with privacy cloud *(toggleable in Preferences)*.
   - App-aware props: tiny glasses + laptop while coding, headphones while playing music, popcorn bucket while watching videos.
   - Interactive: hover gently to pet (❤️), click & drag to pick up and toss, right-click for instant actions.
 - **Built-In Procedural Sound Synth (`AVAudioEngine`):**
-  - Soft, non-intrusive footsteps, boing jumps, munches, chirps, and splashes — toggle On/Off + volume slider anytime from the Menu Bar.
+  - Soft, non-intrusive footsteps, boing jumps, munches, chai sips, disco chirps, fish splashes, and more — toggle On/Off + volume slider anytime from the Menu Bar.
 - **Zero Bloat, Native Swift:**
   - Pure Swift 5.9 + AppKit + CoreGraphics + SwiftUI + AVAudioEngine.
   - Zero third-party dependencies, < 5 MB universal binary, minimal battery/CPU usage.
@@ -35,10 +41,16 @@ Deskling brings adorable, ultra-lightweight little characters onto your live Mac
 
 ## Install or Build on macOS (macOS 13 Ventura or newer)
 
-### Option 1: One-Command Installable `.app` & `.dmg` Build
+### Fastest Way: 1-Command Direct Install into `/Applications`
 ```bash
-git clone <your-repo-url>
 cd Deskling
+chmod +x scripts/install.sh
+./scripts/install.sh
+```
+That automatically compiles `Deskling.app`, copies it to `/Applications/Deskling.app`, and launches it right away!
+
+### Option 1: One-Command Installable `.dmg` Build
+```bash
 chmod +x scripts/build-app.sh scripts/build-dmg.sh
 ./scripts/build-dmg.sh
 ```

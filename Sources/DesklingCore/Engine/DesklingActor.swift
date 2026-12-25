@@ -1,6 +1,6 @@
 import Foundation
 
-/// A single live Deskling character entity with physics, animations, journeys, and interactions.
+/// A single live Deskling character entity with physics, animations, journeys, creative antics, and interactions.
 public final class DesklingActor: Identifiable {
     public let id: UUID
     public var species: CharacterSpecies
@@ -27,6 +27,11 @@ public final class DesklingActor: Identifiable {
     public var isBlinking: Bool = false
     public var squashX: Double = 1.0
     public var squashY: Double = 1.0
+
+    /// Temporary speed boost after sipping steaming chai!
+    public var chaiBoostTimer: Double = 0
+    /// Whether the fishing cast has hooked a shiny catch yet.
+    public var hasCaughtFish: Bool = false
 
     /// Drag & petting tracking.
     public var isBeingDragged: Bool = false
@@ -131,7 +136,7 @@ public final class DesklingActor: Identifiable {
         petAccumulatedDistance = 0
     }
 
-    // MARK: - Triggered Quick Actions (from Menu Bar or Context Menu)
+    // MARK: - Triggered Quick Actions (Menu Bar & Context Menu)
 
     public func triggerEatNow(emitSound: (SoundCue) -> Void) {
         guard !isBeingDragged else { return }
@@ -141,6 +146,50 @@ public final class DesklingActor: Identifiable {
         activeQuest = nil
         showThought("Yum! \(species.favoriteSnackName) 🍽️", for: 3.0)
         emitSound(.munch(species: species))
+    }
+
+    public func triggerDiscoParty(emitSound: (SoundCue) -> Void) {
+        guard !isBeingDragged else { return }
+        state = .discoDancing
+        stateTimer = 0
+        stateDuration = 6.0
+        activeQuest = nil
+        showThought("Balle balle! 🪩", for: 3.0)
+        emitSound(.discoBeat)
+    }
+
+    public func triggerChaiBreak(emitSound: (SoundCue) -> Void) {
+        guard !isBeingDragged else { return }
+        state = .sippingChai
+        stateTimer = 0
+        stateDuration = 5.0
+        activeQuest = nil
+        showThought("Garama garam chai ☕", for: 2.8)
+        emitSound(.chaiSip)
+    }
+
+    public func triggerFishing(surfaces: [Surface]) {
+        guard !isBeingDragged else { return }
+        hasCaughtFish = false
+        if let surf = surfaces.first(where: { $0.id == currentSurfaceID }), surf.kind != .screenFloor, surf.width >= 56 {
+            let rightEdge = abs(position.x - surf.rightX) < abs(position.x - surf.leftX)
+            activeQuest = DesklingQuest(
+                kind: .ledgeFishing,
+                targetSurfaceID: surf.id,
+                targetPoint: Vec2(x: rightEdge ? surf.rightX - 10 : surf.leftX + 10, y: surf.topY),
+                thoughtText: "Gone fishing! 🎣",
+                duration: 6.5
+            )
+            state = .walking
+            stateTimer = 0
+            stateDuration = 3.5
+            showThought("Heading to fish! 🎣", for: 2.2)
+        } else {
+            state = .fishing
+            stateTimer = 0
+            stateDuration = 6.0
+            showThought("Gone fishing! 🎣", for: 2.8)
+        }
     }
 
     public func triggerPlayfulJump(surfaces: [Surface], emitSound: (SoundCue) -> Void) {
@@ -155,7 +204,6 @@ public final class DesklingActor: Identifiable {
                 return
             }
         }
-        // Fallback cute hop in place
         launchJump(
             velocity: Vec2(x: (facingRight ? 1 : -1) * 95, y: 420),
             ignoreSurface: nil,
@@ -209,13 +257,12 @@ public final class DesklingActor: Identifiable {
         stateTimer += clampedDt
         stepSoundCooldown = max(0, stepSoundCooldown - clampedDt)
         particleEmitCooldown = max(0, particleEmitCooldown - clampedDt)
+        chaiBoostTimer = max(0, chaiBoostTimer - clampedDt)
 
-        // Elastic squash/stretch relaxation back to (1, 1)
         let relax = min(1.0, clampedDt * 12.0)
         squashX += (1.0 - squashX) * relax
         squashY += (1.0 - squashY) * relax
 
-        // Thought bubble countdown
         if thoughtTimer > 0 {
             thoughtTimer -= clampedDt
             if thoughtTimer <= 0 {
@@ -223,7 +270,6 @@ public final class DesklingActor: Identifiable {
             }
         }
 
-        // Cute blinking cadence
         blinkTimer -= clampedDt
         if blinkTimer <= 0 {
             if isBlinking {
@@ -241,7 +287,6 @@ public final class DesklingActor: Identifiable {
 
         let currentSurface = surfaces.first { $0.id == currentSurfaceID }
 
-        // If a brand new window just opened and we are grounded & relaxed, react eagerly!
         if let fresh = newlyOpenedSurface,
            fresh.id != currentSurfaceID,
            (state == .idle || state == .walking || state == .sitting || state == .sleeping) {
@@ -263,28 +308,13 @@ public final class DesklingActor: Identifiable {
 
         switch state {
         case .jumping, .falling, .parachuting:
-            stepAirborne(
-                dt: clampedDt,
-                worldBounds: worldBounds,
-                surfaces: surfaces,
-                emitParticle: emitParticle,
-                emitSound: emitSound
-            )
+            stepAirborne(dt: clampedDt, worldBounds: worldBounds, surfaces: surfaces, emitParticle: emitParticle, emitSound: emitSound)
 
         case .climbingLeftEdge, .climbingRightEdge:
             stepClimbing(dt: clampedDt, surfaces: surfaces, emitSound: emitSound)
 
         case .walking, .bellySliding:
-            stepGroundedMove(
-                dt: clampedDt,
-                worldBounds: worldBounds,
-                currentSurface: currentSurface,
-                surfaces: surfaces,
-                context: context,
-                settings: settings,
-                emitParticle: emitParticle,
-                emitSound: emitSound
-            )
+            stepGroundedMove(dt: clampedDt, worldBounds: worldBounds, currentSurface: currentSurface, surfaces: surfaces, context: context, settings: settings, emitParticle: emitParticle, emitSound: emitSound)
 
         case .eating:
             verifySupportOrFall(currentSurface: currentSurface)
@@ -302,13 +332,143 @@ public final class DesklingActor: Identifiable {
                 }
             }
             if stateTimer >= stateDuration {
-                pickNextAutonomousAction(
-                    currentSurface: currentSurface,
-                    surfaces: surfaces,
-                    context: context,
-                    settings: settings,
-                    emitSound: emitSound
-                )
+                pickNextAutonomousAction(currentSurface: currentSurface, surfaces: surfaces, context: context, settings: settings, emitSound: emitSound)
+            }
+
+        case .sippingChai:
+            verifySupportOrFall(currentSurface: currentSurface)
+            if particleEmitCooldown <= 0 {
+                particleEmitCooldown = 0.36
+                emitParticle(Particle(
+                    kind: .steam,
+                    position: Vec2(x: position.x + (facingRight ? 13 : -13), y: position.y + 18),
+                    velocity: Vec2(x: Double.random(in: -6...6), y: Double.random(in: 24...38)),
+                    lifetime: 1.15,
+                    size: Double.random(in: 5...7)
+                ))
+                if stateTimer < 0.4 {
+                    emitSound(.chaiSip)
+                }
+            }
+            if stateTimer >= stateDuration {
+                chaiBoostTimer = 10.0
+                showThought("Energized! ⚡", for: 1.6)
+                pickNextAutonomousAction(currentSurface: currentSurface, surfaces: surfaces, context: context, settings: settings, emitSound: emitSound)
+            }
+
+        case .discoDancing:
+            verifySupportOrFall(currentSurface: currentSurface)
+            if particleEmitCooldown <= 0 {
+                particleEmitCooldown = 0.25
+                emitParticle(Particle(
+                    kind: Bool.random() ? .rainbowStar : .musicNote,
+                    position: Vec2(x: position.x + Double.random(in: -22...22), y: position.y + Double.random(in: 28...56)),
+                    velocity: Vec2(x: Double.random(in: -28...28), y: Double.random(in: 24...48)),
+                    lifetime: 1.05,
+                    size: Double.random(in: 7...10),
+                    colorIndex: Int.random(in: 0...5)
+                ))
+                if Int(stateTimer * 2.5) % 2 == 0 {
+                    emitSound(.discoBeat)
+                }
+            }
+            if stateTimer >= stateDuration {
+                pickNextAutonomousAction(currentSurface: currentSurface, surfaces: surfaces, context: context, settings: settings, emitSound: emitSound)
+            }
+
+        case .detectiveInspect:
+            verifySupportOrFall(currentSurface: currentSurface)
+            if particleEmitCooldown <= 0 {
+                particleEmitCooldown = 0.85
+                emitParticle(Particle(
+                    kind: .sparkle,
+                    position: Vec2(x: position.x + (facingRight ? 18 : -18), y: position.y + 16),
+                    velocity: Vec2(x: Double.random(in: -10...10), y: 20),
+                    lifetime: 0.7,
+                    size: 5
+                ))
+            }
+            if stateTimer >= stateDuration {
+                showThought("All clear! ✅", for: 1.6)
+                pickNextAutonomousAction(currentSurface: currentSurface, surfaces: surfaces, context: context, settings: settings, emitSound: emitSound)
+            }
+
+        case .paintingArt:
+            verifySupportOrFall(currentSurface: currentSurface)
+            if particleEmitCooldown <= 0 {
+                particleEmitCooldown = 0.30
+                emitParticle(Particle(
+                    kind: .paintDot,
+                    position: Vec2(x: position.x + (facingRight ? 16 : -16), y: position.y + Double.random(in: 8...26)),
+                    velocity: Vec2(x: (facingRight ? 1 : -1) * Double.random(in: 12...26), y: Double.random(in: 10...28)),
+                    lifetime: 1.4,
+                    size: Double.random(in: 4...6),
+                    colorIndex: Int.random(in: 0...5)
+                ))
+                if Double.random(in: 0...1) < 0.45 {
+                    emitSound(.paintPop)
+                }
+            }
+            if stateTimer >= stateDuration {
+                pickNextAutonomousAction(currentSurface: currentSurface, surfaces: surfaces, context: context, settings: settings, emitSound: emitSound)
+            }
+
+        case .pushups:
+            verifySupportOrFall(currentSurface: currentSurface)
+            if particleEmitCooldown <= 0 {
+                particleEmitCooldown = 0.55
+                emitParticle(Particle(
+                    kind: .sweat,
+                    position: Vec2(x: position.x + Double.random(in: -10...10), y: position.y + 24),
+                    velocity: Vec2(x: Double.random(in: -26...26), y: Double.random(in: 24...42)),
+                    lifetime: 0.75,
+                    size: 5
+                ))
+                emitSound(.pushupPop)
+            }
+            if stateTimer >= stateDuration {
+                showThought("So strong! 💪", for: 1.8)
+                pickNextAutonomousAction(currentSurface: currentSurface, surfaces: surfaces, context: context, settings: settings, emitSound: emitSound)
+            }
+
+        case .fishing:
+            verifySupportOrFall(currentSurface: currentSurface)
+            if !hasCaughtFish && stateTimer > stateDuration * 0.62 {
+                hasCaughtFish = true
+                showThought("Caught a big one! 🐟", for: 2.2)
+                emitSound(.fishCatch)
+                for _ in 0..<4 {
+                    emitParticle(Particle(
+                        kind: .fishSplash,
+                        position: Vec2(x: position.x + (facingRight ? 26 : -26), y: position.y - 16),
+                        velocity: Vec2(x: Double.random(in: -28...28), y: Double.random(in: 38...72)),
+                        lifetime: 0.9,
+                        size: 5
+                    ))
+                }
+            }
+            if stateTimer >= stateDuration {
+                hasCaughtFish = false
+                pickNextAutonomousAction(currentSurface: currentSurface, surfaces: surfaces, context: context, settings: settings, emitSound: emitSound)
+            }
+
+        case .tripped:
+            verifySupportOrFall(currentSurface: currentSurface)
+            if particleEmitCooldown <= 0 {
+                particleEmitCooldown = 0.35
+                emitParticle(Particle(
+                    kind: .dizzyStar,
+                    position: Vec2(x: position.x + Double.random(in: -12...12), y: position.y + 30),
+                    velocity: Vec2(x: Double.random(in: -14...14), y: 22),
+                    lifetime: 0.8,
+                    size: 8
+                ))
+            }
+            if stateTimer >= stateDuration {
+                squashX = 0.85
+                squashY = 1.18
+                showThought("I meant to do that! 😅", for: 1.8)
+                pickNextAutonomousAction(currentSurface: currentSurface, surfaces: surfaces, context: context, settings: settings, emitSound: emitSound)
             }
 
         case .bathroom:
@@ -329,13 +489,7 @@ public final class DesklingActor: Identifiable {
             }
             if stateTimer >= stateDuration {
                 showThought("Aah, much better! 😌", for: 1.8)
-                pickNextAutonomousAction(
-                    currentSurface: currentSurface,
-                    surfaces: surfaces,
-                    context: context,
-                    settings: settings,
-                    emitSound: emitSound
-                )
+                pickNextAutonomousAction(currentSurface: currentSurface, surfaces: surfaces, context: context, settings: settings, emitSound: emitSound)
             }
 
         case .sleeping:
@@ -352,13 +506,7 @@ public final class DesklingActor: Identifiable {
             }
             if stateTimer >= stateDuration {
                 emitSound(.sleepyYawn)
-                pickNextAutonomousAction(
-                    currentSurface: currentSurface,
-                    surfaces: surfaces,
-                    context: context,
-                    settings: settings,
-                    emitSound: emitSound
-                )
+                pickNextAutonomousAction(currentSurface: currentSurface, surfaces: surfaces, context: context, settings: settings, emitSound: emitSound)
             }
 
         case .appReacting:
@@ -380,25 +528,13 @@ public final class DesklingActor: Identifiable {
                 ))
             }
             if stateTimer >= stateDuration {
-                pickNextAutonomousAction(
-                    currentSurface: currentSurface,
-                    surfaces: surfaces,
-                    context: context,
-                    settings: settings,
-                    emitSound: emitSound
-                )
+                pickNextAutonomousAction(currentSurface: currentSurface, surfaces: surfaces, context: context, settings: settings, emitSound: emitSound)
             }
 
         case .idle, .sitting, .happyPet, .waving, .peeking:
             verifySupportOrFall(currentSurface: currentSurface)
             if stateTimer >= stateDuration {
-                pickNextAutonomousAction(
-                    currentSurface: currentSurface,
-                    surfaces: surfaces,
-                    context: context,
-                    settings: settings,
-                    emitSound: emitSound
-                )
+                pickNextAutonomousAction(currentSurface: currentSurface, surfaces: surfaces, context: context, settings: settings, emitSound: emitSound)
             }
 
         case .dragged:
@@ -414,7 +550,6 @@ public final class DesklingActor: Identifiable {
             fallStartY = position.y
             return
         }
-        // Keep snapped to moving window top!
         if physics.isSupported(x: position.x, y: position.y, by: surf, toleranceY: 28, footMargin: 10) {
             position.y = surf.topY
         } else {
@@ -454,7 +589,6 @@ public final class DesklingActor: Identifiable {
         position.x += velocity.x * dt
         position.y += velocity.y * dt
 
-        // Soft screen boundary bounce
         let margin = 22.0
         if position.x < worldBounds.minX + margin {
             position.x = worldBounds.minX + margin
@@ -466,7 +600,6 @@ public final class DesklingActor: Identifiable {
             facingRight = false
         }
 
-        // Check landing on any surface top ledge
         if velocity.y <= 0 {
             if let landed = physics.findLandingSurface(
                 x: position.x,
@@ -480,7 +613,6 @@ public final class DesklingActor: Identifiable {
             }
         }
 
-        // Safety floor clamp
         if position.y <= worldBounds.minY {
             position.y = worldBounds.minY
             velocity = .zero
@@ -519,7 +651,6 @@ public final class DesklingActor: Identifiable {
             ))
         }
 
-        // Follow up quest arrival behavior
         if let quest = activeQuest {
             activeQuest = nil
             switch quest.kind {
@@ -534,10 +665,10 @@ public final class DesklingActor: Identifiable {
                 stateDuration = quest.duration
                 showThought(quest.thoughtText, for: 2.5)
             case .inspectNewWindow:
-                state = .sitting
+                state = .detectiveInspect
                 stateTimer = 0
-                stateDuration = 2.6
-                showThought("Comfy spot! ✨", for: 2.0)
+                stateDuration = 3.2
+                showThought("Inspecting! 🔍", for: 2.2)
             default:
                 state = .idle
                 stateTimer = 0
@@ -600,15 +731,26 @@ public final class DesklingActor: Identifiable {
             return
         }
 
-        // Keep feet snapped vertically to the window ledge even if user drags the window
         position.y = surf.topY
 
-        let speed = (state == .bellySliding) ? (species.walkSpeed * 1.95) : species.walkSpeed
+        let boost = chaiBoostTimer > 0 ? 1.35 : 1.0
+        let speed = ((state == .bellySliding) ? (species.walkSpeed * 1.95) : species.walkSpeed) * boost
         let targetX = activeQuest?.targetPoint?.x ?? (facingRight ? surf.rightX - 16 : surf.leftX + 16)
         let dx = targetX - position.x
 
+        // Occasional hilarious comic trip while running!
+        if state == .walking && stateTimer > 0.7 && abs(dx) > 45 && Double.random(in: 0...1) < 0.0022 {
+            state = .tripped
+            stateTimer = 0
+            stateDuration = 1.65
+            squashX = 1.30
+            squashY = 0.65
+            showThought("Oops! 💫", for: 1.6)
+            emitSound(.tripBoing)
+            return
+        }
+
         if abs(dx) <= 6.0 || stateTimer >= stateDuration {
-            // Reached destination on this ledge
             if let quest = activeQuest {
                 activeQuest = nil
                 switch quest.kind {
@@ -618,6 +760,14 @@ public final class DesklingActor: Identifiable {
                     stateTimer = 0
                     stateDuration = quest.duration
                     showThought(quest.thoughtText, for: 2.5)
+                    return
+                case .ledgeFishing:
+                    facingRight = (position.x >= surf.midX)
+                    hasCaughtFish = false
+                    state = .fishing
+                    stateTimer = 0
+                    stateDuration = quest.duration
+                    showThought(quest.thoughtText, for: 2.6)
                     return
                 case .snackBreak:
                     state = .eating
@@ -629,13 +779,7 @@ public final class DesklingActor: Identifiable {
                     break
                 }
             }
-            pickNextAutonomousAction(
-                currentSurface: surf,
-                surfaces: surfaces,
-                context: context,
-                settings: settings,
-                emitSound: emitSound
-            )
+            pickNextAutonomousAction(currentSurface: surf, surfaces: surfaces, context: context, settings: settings, emitSound: emitSound)
             return
         }
 
@@ -656,7 +800,6 @@ public final class DesklingActor: Identifiable {
             emitSound(.step(species: species))
         }
 
-        // Check if walked past the ledge edge
         if position.x < surf.leftX + 6 || position.x > surf.rightX - 6 {
             position.x = min(max(position.x, surf.leftX + 8), max(surf.leftX + 8, surf.rightX - 8))
             activeQuest = nil
@@ -706,7 +849,6 @@ public final class DesklingActor: Identifiable {
                     launchJump(velocity: launchVel, ignoreSurface: ignore, thought: quest.thoughtText, emitSound: emitSound)
                     return
                 }
-                // Too tall to jump directly? Climb the side of the target window if close!
                 if let targetID = quest.targetSurfaceID,
                    let targetSurf = surfaces.first(where: { $0.id == targetID }),
                    targetSurf.topY > position.y {
@@ -738,12 +880,32 @@ public final class DesklingActor: Identifiable {
                 state = .eating
             }
 
-        case .sneakyBathroom:
+        case .sneakyBathroom, .ledgeFishing:
             if let pt = quest.targetPoint, abs(pt.x - position.x) > 12 {
                 state = .walking
             } else {
-                state = .bathroom
+                hasCaughtFish = false
+                state = (quest.kind == .ledgeFishing) ? .fishing : .bathroom
             }
+
+        case .chaiBreak:
+            state = .sippingChai
+            emitSound(.chaiSip)
+
+        case .discoParty:
+            state = .discoDancing
+            emitSound(.discoBeat)
+
+        case .detectiveScan:
+            state = .detectiveInspect
+
+        case .paintDoodle:
+            state = .paintingArt
+            emitSound(.paintPop)
+
+        case .miniWorkout:
+            state = .pushups
+            emitSound(.pushupPop)
 
         case .cozyNap:
             state = .sleeping

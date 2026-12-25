@@ -84,9 +84,23 @@ struct MenuBarPopoverView: View {
             }
 
             // Quick Actions
-            HStack(spacing: 8) {
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 6) {
                 Button(action: { appState.world.feedAll() }) {
                     Label("Feed", systemImage: "fork.knife")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+
+                Button(action: { appState.world.partyAll() }) {
+                    Label("Party!", systemImage: "sparkles")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+
+                Button(action: { appState.world.chaiAll() }) {
+                    Label("Chai ☕", systemImage: "cup.and.saucer.fill")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)

@@ -14,6 +14,13 @@ public struct DesklingQuest: Equatable, Sendable {
         case inspectNewWindow
         case appReaction
         case greetBuddy
+        // v1.1 Creative & Hilarious Quests
+        case chaiBreak
+        case detectiveScan
+        case paintDoodle
+        case discoParty
+        case miniWorkout
+        case ledgeFishing
     }
 
     public let kind: Kind
@@ -37,7 +44,7 @@ public struct DesklingQuest: Equatable, Sendable {
     }
 }
 
-/// Autonomous decision-maker that observes live surfaces and crafts cute mini-journeys.
+/// Autonomous decision-maker that observes live surfaces and crafts cute, funny mini-journeys.
 public struct JourneyPlanner: Sendable {
     private let physics = PhysicsEngine()
 
@@ -75,12 +82,11 @@ public struct JourneyPlanner: Sendable {
             return DesklingQuest(
                 kind: .cozyNap,
                 targetSurfaceID: currentSurface?.id,
-                thoughtText: "Zzz...",
+                thoughtText: "Zzz…",
                 duration: Double.random(in: 8.0...14.0)
             )
         }
 
-        // Build weighted candidate journeys based on surroundings
         let otherSurfaces = surfaces.filter { $0.id != currentSurface?.id && $0.width >= 36 }
         let lowerBoxes = otherSurfaces.filter { $0.topY < position.y - 28 && $0.topY >= position.y - 460 }
         let higherBoxes = otherSurfaces.filter { $0.topY > position.y + 24 && $0.topY <= position.y + species.maxJumpHeight }
@@ -88,22 +94,22 @@ public struct JourneyPlanner: Sendable {
 
         let roll = Double.random(in: 0...1)
 
-        // 3. Jump from a higher box down to a lower box! (Signature fun move)
-        if !lowerBoxes.isEmpty && roll < settings.energyMode.jumpProbability * 0.72 {
+        // 3. Jump from a higher box down to a lower box!
+        if !lowerBoxes.isEmpty && roll < settings.energyMode.jumpProbability * 0.65 {
             if let chosen = pickReachableSurface(from: position, candidates: lowerBoxes, species: species) {
                 let landingX = safeLedgeX(on: chosen)
                 return DesklingQuest(
                     kind: .leapToLowerSurface,
                     targetSurfaceID: chosen.id,
                     targetPoint: Vec2(x: landingX, y: chosen.topY),
-                    thoughtText: "Wheee! ↓",
+                    thoughtText: "Wheee! Jumping down",
                     duration: 3.5
                 )
             }
         }
 
         // 4. Jump up to a higher box / button!
-        if !higherBoxes.isEmpty && roll < settings.energyMode.jumpProbability * 1.15 {
+        if !higherBoxes.isEmpty && roll < settings.energyMode.jumpProbability * 1.05 {
             let preferred = uiBoxes.filter { higherBoxes.contains($0) }
             let pool = preferred.isEmpty ? higherBoxes : preferred
             if let chosen = pickReachableSurface(from: position, candidates: pool, species: species) {
@@ -112,14 +118,81 @@ public struct JourneyPlanner: Sendable {
                     kind: .leapToHigherSurface,
                     targetSurfaceID: chosen.id,
                     targetPoint: Vec2(x: landingX, y: chosen.topY),
-                    thoughtText: "Up I go! ↑",
+                    thoughtText: "Hopping up! ✨",
                     duration: 3.5
                 )
             }
         }
 
-        // 5. Eat food / roti on a box or window ledge!
-        if roll < 0.56 {
+        // 5. Creative & Hilarious Antics Rotation!
+        let funRoll = Double.random(in: 0...1)
+
+        // 5a. Steaming Chai Break ☕
+        if funRoll < 0.14 {
+            return DesklingQuest(
+                kind: .chaiBreak,
+                targetSurfaceID: currentSurface?.id,
+                thoughtText: "Chai time! ☕",
+                duration: Double.random(in: 4.5...6.5)
+            )
+        }
+
+        // 5b. Sudden Mini Disco / Bhangra Dance Party 🪩
+        if funRoll < 0.27 {
+            return DesklingQuest(
+                kind: .discoParty,
+                targetSurfaceID: currentSurface?.id,
+                thoughtText: "Balle balle! 🪩",
+                duration: Double.random(in: 4.8...7.0)
+            )
+        }
+
+        // 5c. Fishing off the window edge 🎣
+        if let surf = currentSurface, surf.kind != .screenFloor, surf.width >= 60, funRoll < 0.40 {
+            let rightEdge = Bool.random()
+            let edgeX = rightEdge ? (surf.rightX - 12) : (surf.leftX + 12)
+            return DesklingQuest(
+                kind: .ledgeFishing,
+                targetSurfaceID: surf.id,
+                targetPoint: Vec2(x: edgeX, y: surf.topY),
+                thoughtText: "Gone fishing! 🎣",
+                duration: Double.random(in: 5.5...7.5)
+            )
+        }
+
+        // 5d. Detective magnifying glass inspection 🔍
+        if funRoll < 0.52 {
+            let label = currentSurface.map { shortLabel($0.label) } ?? "pixels"
+            return DesklingQuest(
+                kind: .detectiveScan,
+                targetSurfaceID: currentSurface?.id,
+                thoughtText: "Inspecting \(label) 🔍",
+                duration: Double.random(in: 4.2...6.0)
+            )
+        }
+
+        // 5e. Mini Gym Workout (Push-ups!) 💪
+        if funRoll < 0.62 {
+            return DesklingQuest(
+                kind: .miniWorkout,
+                targetSurfaceID: currentSurface?.id,
+                thoughtText: "1… 2… 3… 💪",
+                duration: Double.random(in: 4.4...6.0)
+            )
+        }
+
+        // 5f. Mini Ledge Art / Painting 🎨
+        if funRoll < 0.72 {
+            return DesklingQuest(
+                kind: .paintDoodle,
+                targetSurfaceID: currentSurface?.id,
+                thoughtText: "Masterpiece! 🎨",
+                duration: Double.random(in: 4.5...6.2)
+            )
+        }
+
+        // 5g. Eat food / roti on a box or window ledge 🍽️
+        if funRoll < 0.82 {
             let snackSpot = (currentSurface?.kind == .uiBox || currentSurface?.kind == .windowTop)
                 ? currentSurface
                 : (uiBoxes.randomElement() ?? currentSurface)
@@ -127,17 +200,17 @@ public struct JourneyPlanner: Sendable {
                 kind: .snackBreak,
                 targetSurfaceID: snackSpot?.id,
                 targetPoint: snackSpot.map { Vec2(x: safeLedgeX(on: $0), y: $0.topY) },
-                thoughtText: "Nom nom \(species.favoriteSnackName) 🍽️",
-                duration: Double.random(in: 4.5...7.0)
+                thoughtText: "Nom \(species.favoriteSnackName) 🍽️",
+                duration: Double.random(in: 4.5...6.8)
             )
         }
 
-        // 6. Cheeky sneaky bathroom off a box/window edge! (If enabled & elevated above floor)
+        // 5h. Cheeky sneaky bathroom off a box/window edge 🫣
         if settings.bathroomAnticsEnabled,
            let surf = currentSurface,
            surf.kind != .screenFloor,
            surf.width >= 48,
-           roll < 0.67 {
+           funRoll < 0.89 {
             let useRightEdge = Bool.random()
             let edgeX = useRightEdge ? (surf.rightX - 10) : (surf.leftX + 10)
             return DesklingQuest(
@@ -145,12 +218,12 @@ public struct JourneyPlanner: Sendable {
                 targetSurfaceID: surf.id,
                 targetPoint: Vec2(x: edgeX, y: surf.topY),
                 thoughtText: "Don't look! 🫣",
-                duration: Double.random(in: 3.4...4.8)
+                duration: Double.random(in: 3.4...4.6)
             )
         }
 
-        // 7. App-aware reaction (coding laptop/glasses, music headphones, video popcorn)
-        if settings.appReactionsEnabled && context.activeAppCategory != .general && roll < 0.78 {
+        // 6. App-aware reaction (coding laptop/glasses, music headphones, video popcorn)
+        if settings.appReactionsEnabled && context.activeAppCategory != .general && funRoll < 0.94 {
             let thought: String
             switch context.activeAppCategory {
             case .coding:  thought = "Fixing bugs! 💻"
@@ -164,12 +237,12 @@ public struct JourneyPlanner: Sendable {
                 kind: .appReaction,
                 targetSurfaceID: currentSurface?.id,
                 thoughtText: thought,
-                duration: Double.random(in: 4.8...7.5)
+                duration: Double.random(in: 4.8...7.2)
             )
         }
 
-        // 8. Species signature belly-slide on wide ledges
-        if species.canBellySlide, let surf = currentSurface, surf.width >= 200, roll < 0.88 {
+        // 7. Species signature belly-slide on wide ledges
+        if species.canBellySlide, let surf = currentSurface, surf.width >= 190 {
             let targetX = position.x < surf.midX ? (surf.rightX - 24) : (surf.leftX + 24)
             return DesklingQuest(
                 kind: .bellySlideRun,
@@ -180,16 +253,7 @@ public struct JourneyPlanner: Sendable {
             )
         }
 
-        // 9. Cozy nap or patrol current ledge
-        if roll < 0.93 {
-            return DesklingQuest(
-                kind: .cozyNap,
-                targetSurfaceID: currentSurface?.id,
-                thoughtText: "Quick nap~ 💤",
-                duration: Double.random(in: 5.5...9.5)
-            )
-        }
-
+        // 8. Patrol current ledge
         if let surf = currentSurface {
             let destX = safeLedgeX(on: surf)
             return DesklingQuest(
@@ -197,14 +261,14 @@ public struct JourneyPlanner: Sendable {
                 targetSurfaceID: surf.id,
                 targetPoint: Vec2(x: destX, y: surf.topY),
                 thoughtText: "Strolling~",
-                duration: Double.random(in: 3.0...5.5)
+                duration: Double.random(in: 3.0...5.0)
             )
         }
 
         return DesklingQuest(
-            kind: .patrolSurface,
-            thoughtText: "Exploring!",
-            duration: 3.5
+            kind: .cozyNap,
+            thoughtText: "Quick nap~ 💤",
+            duration: 5.5
         )
     }
 

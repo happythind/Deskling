@@ -39,14 +39,36 @@ final class DesklingCanvasView: NSView {
 
         // Render each live Deskling actor
         let size = CGFloat(world.settings.characterSize)
+        let scale = size / 48.0
         for actor in world.actors {
             characterRenderer.draw(
                 actor: actor,
                 size: size,
                 context: world.context,
-                showThoughtBubble: world.settings.showThoughtBubbles,
                 in: ctx
             )
+        }
+
+        // Render thought bubbles in a second pass with anti-overlap & screen clamping
+        if world.settings.showThoughtBubbles {
+            var placedBubbles: [CGRect] = []
+            for actor in world.actors {
+                guard let thought = actor.thoughtText, !thought.isEmpty else { continue }
+                let extraHeight: CGFloat
+                if (actor.state == .parachuting && !actor.species.naturalGlider) || actor.state == .discoDancing {
+                    extraHeight = 76 * scale
+                } else {
+                    extraHeight = 54 * scale
+                }
+                characterRenderer.drawThoughtBubble(
+                    text: thought,
+                    anchor: CGPoint(x: CGFloat(actor.position.x), y: CGFloat(actor.position.y) + extraHeight),
+                    alpha: min(1.0, actor.thoughtTimer * 2.0),
+                    boundsWidth: bounds.width,
+                    placedRects: &placedBubbles,
+                    in: ctx
+                )
+            }
         }
     }
 
@@ -93,20 +115,23 @@ final class DesklingCanvasView: NSView {
         menu.addItem(.separator())
 
         let feedItem = NSMenuItem(title: "Feed \(actor.species.favoriteSnackName)", action: #selector(handleFeedActor(_:)), keyEquivalent: "")
-        feedItem.target = self
-        feedItem.representedObject = actor
-        menu.addItem(feedItem)
+        feedItem.target = self; feedItem.representedObject = actor; menu.addItem(feedItem)
+
+        let chaiItem = NSMenuItem(title: "Chai Break ☕", action: #selector(handleChaiActor(_:)), keyEquivalent: "")
+        chaiItem.target = self; chaiItem.representedObject = actor; menu.addItem(chaiItem)
+
+        let partyItem = NSMenuItem(title: "Disco Party 🪩", action: #selector(handlePartyActor(_:)), keyEquivalent: "")
+        partyItem.target = self; partyItem.representedObject = actor; menu.addItem(partyItem)
+
+        let fishItem = NSMenuItem(title: "Go Fishing 🎣", action: #selector(handleFishActor(_:)), keyEquivalent: "")
+        fishItem.target = self; fishItem.representedObject = actor; menu.addItem(fishItem)
 
         let jumpItem = NSMenuItem(title: "Hop to Another Window", action: #selector(handleJumpActor(_:)), keyEquivalent: "")
-        jumpItem.target = self
-        jumpItem.representedObject = actor
-        menu.addItem(jumpItem)
+        jumpItem.target = self; jumpItem.representedObject = actor; menu.addItem(jumpItem)
 
         if world.settings.bathroomAnticsEnabled {
             let bathItem = NSMenuItem(title: "Sneaky Bathroom Break 🫣", action: #selector(handleBathroomActor(_:)), keyEquivalent: "")
-            bathItem.target = self
-            bathItem.representedObject = actor
-            menu.addItem(bathItem)
+            bathItem.target = self; bathItem.representedObject = actor; menu.addItem(bathItem)
         }
 
         menu.addItem(.separator())
@@ -124,6 +149,27 @@ final class DesklingCanvasView: NSView {
             guard let self, self.world.settings.soundEnabled else { return }
             self.world.onSoundCue?(cue)
         }
+    }
+
+    @objc private func handleChaiActor(_ sender: NSMenuItem) {
+        guard let actor = sender.representedObject as? DesklingActor else { return }
+        actor.triggerChaiBreak { [weak self] cue in
+            guard let self, self.world.settings.soundEnabled else { return }
+            self.world.onSoundCue?(cue)
+        }
+    }
+
+    @objc private func handlePartyActor(_ sender: NSMenuItem) {
+        guard let actor = sender.representedObject as? DesklingActor else { return }
+        actor.triggerDiscoParty { [weak self] cue in
+            guard let self, self.world.settings.soundEnabled else { return }
+            self.world.onSoundCue?(cue)
+        }
+    }
+
+    @objc private func handleFishActor(_ sender: NSMenuItem) {
+        guard let actor = sender.representedObject as? DesklingActor else { return }
+        actor.triggerFishing(surfaces: world.surfaces)
     }
 
     @objc private func handleJumpActor(_ sender: NSMenuItem) {

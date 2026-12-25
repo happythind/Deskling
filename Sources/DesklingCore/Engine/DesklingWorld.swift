@@ -101,19 +101,29 @@ public final class DesklingWorld {
             )
         }
 
-        // Multi-buddy friendly wave when two Desklings meet on the same ledge!
+        // Multi-buddy friendly wave OR contagious disco dance party!
         buddyGreetCooldown = max(0, buddyGreetCooldown - clampedDt)
         if actors.count >= 2 && buddyGreetCooldown <= 0 {
             for i in 0..<actors.count {
                 for j in (i + 1)..<actors.count {
                     let a = actors[i]
                     let b = actors[j]
-                    if a.position.distance(to: b.position) < 62
-                        && abs(a.position.y - b.position.y) < 16 {
-                        a.triggerGreet(otherX: b.position.x, emitSound: emitSound)
-                        b.triggerGreet(otherX: a.position.x, emitSound: emitSound)
-                        buddyGreetCooldown = 14.0
-                        break
+                    if a.position.distance(to: b.position) < 95
+                        && abs(a.position.y - b.position.y) < 28 {
+                        if a.state == .discoDancing && b.state != .discoDancing {
+                            b.triggerDiscoParty(emitSound: emitSound)
+                            buddyGreetCooldown = 8.0
+                            break
+                        } else if b.state == .discoDancing && a.state != .discoDancing {
+                            a.triggerDiscoParty(emitSound: emitSound)
+                            buddyGreetCooldown = 8.0
+                            break
+                        } else if a.position.distance(to: b.position) < 62 && abs(a.position.y - b.position.y) < 16 {
+                            a.triggerGreet(otherX: b.position.x, emitSound: emitSound)
+                            b.triggerGreet(otherX: a.position.x, emitSound: emitSound)
+                            buddyGreetCooldown = 14.0
+                            break
+                        }
                     }
                 }
             }
@@ -123,9 +133,9 @@ public final class DesklingWorld {
         for idx in particles.indices {
             particles[idx].age += clampedDt
             switch particles[idx].kind {
-            case .crumb, .popcorn, .bathroomMist:
-                particles[idx].velocity.y -= 320.0 * clampedDt
-            case .heart, .zzz, .musicNote, .sparkle:
+            case .crumb, .popcorn, .bathroomMist, .fishSplash, .paintDot:
+                particles[idx].velocity.y -= 300.0 * clampedDt
+            case .heart, .zzz, .musicNote, .sparkle, .steam, .rainbowStar, .dizzyStar:
                 particles[idx].velocity.x += sin(particles[idx].age * 6.0) * 14.0 * clampedDt
             case .dustPuff, .sweat:
                 particles[idx].velocity.x *= pow(0.25, clampedDt)
@@ -148,29 +158,40 @@ public final class DesklingWorld {
 
     /// Spawns a visual particle into the shared particle pool.
     public func spawnParticle(_ particle: Particle) {
-        if particles.count < 140 {
+        if particles.count < 160 {
             particles.append(particle)
         }
     }
 
     /// Quick trigger helpers for menu bar & right-click actions.
     public func feedAll() {
-        let emitSound: (SoundCue) -> Void = { [weak self] cue in
-            guard let self, self.settings.soundEnabled else { return }
-            self.onSoundCue?(cue)
-        }
-        for actor in actors {
-            actor.triggerEatNow(emitSound: emitSound)
-        }
+        let emitSound = makeSoundEmitter()
+        for actor in actors { actor.triggerEatNow(emitSound: emitSound) }
+    }
+
+    public func partyAll() {
+        let emitSound = makeSoundEmitter()
+        for actor in actors { actor.triggerDiscoParty(emitSound: emitSound) }
+    }
+
+    public func chaiAll() {
+        let emitSound = makeSoundEmitter()
+        for actor in actors { actor.triggerChaiBreak(emitSound: emitSound) }
+    }
+
+    public func fishAll() {
+        for actor in actors { actor.triggerFishing(surfaces: surfaces) }
     }
 
     public func jumpAll() {
-        let emitSound: (SoundCue) -> Void = { [weak self] cue in
+        let emitSound = makeSoundEmitter()
+        for actor in actors { actor.triggerPlayfulJump(surfaces: surfaces, emitSound: emitSound) }
+    }
+
+    private func makeSoundEmitter() -> (SoundCue) -> Void {
+        { [weak self] cue in
             guard let self, self.settings.soundEnabled else { return }
             self.onSoundCue?(cue)
-        }
-        for actor in actors {
-            actor.triggerPlayfulJump(surfaces: surfaces, emitSound: emitSound)
         }
     }
 }

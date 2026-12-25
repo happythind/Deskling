@@ -19,6 +19,14 @@ public enum BehaviorState: String, Codable, Sendable {
     case waving
     case peeking
     case appReacting
+    // v1.1 Creative & Hilarious Antics
+    case sippingChai
+    case detectiveInspect
+    case paintingArt
+    case discoDancing
+    case pushups
+    case fishing
+    case tripped
 }
 
 /// Active desktop context inferred from frontmost application and user idle activity.
@@ -89,6 +97,11 @@ public enum ParticleKind: String, Sendable {
     case bathroomMist
     case popcorn
     case dustPuff
+    case steam
+    case rainbowStar
+    case paintDot
+    case dizzyStar
+    case fishSplash
 }
 
 public struct Particle: Identifiable, Sendable {
@@ -142,4 +155,10 @@ public enum SoundCue: Equatable, Sendable {
     case sleepyYawn
     case wave(species: CharacterSpecies)
     case grab
+    case chaiSip
+    case discoBeat
+    case paintPop
+    case fishCatch
+    case tripBoing
+    case pushupPop
 }
