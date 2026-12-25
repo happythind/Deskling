@@ -1,0 +1,145 @@
+import Foundation
+
+/// High-level autonomous & interactive state machine for a Deskling character.
+public enum BehaviorState: String, Codable, Sendable {
+    case idle
+    case walking
+    case bellySliding
+    case jumping
+    case falling
+    case parachuting
+    case climbingLeftEdge
+    case climbingRightEdge
+    case sitting
+    case eating
+    case bathroom
+    case sleeping
+    case dragged
+    case happyPet
+    case waving
+    case peeking
+    case appReacting
+}
+
+/// Active desktop context inferred from frontmost application and user idle activity.
+public enum ActiveAppCategory: String, Codable, Sendable {
+    case general
+    case coding    // Xcode, VS Code, Terminal, Cursor, IntelliJ
+    case video     // YouTube, VLC, QuickTime, TV, Netflix
+    case music     // Spotify, Apple Music
+    case writing   // Notes, Notion, Pages, Docs, Mail, Slack
+    case browser   // Safari, Chrome, Arc, Firefox
+}
+
+public struct DesktopContext: Equatable, Sendable {
+    public var activeAppName: String
+    public var activeAppCategory: ActiveAppCategory
+    public var userIdleSeconds: Double
+    public var cursorPosition: Vec2
+    public var isBatteryLow: Bool
+
+    public init(
+        activeAppName: String = "Finder",
+        activeAppCategory: ActiveAppCategory = .general,
+        userIdleSeconds: Double = 0,
+        cursorPosition: Vec2 = .zero,
+        isBatteryLow: Bool = false
+    ) {
+        self.activeAppName = activeAppName
+        self.activeAppCategory = activeAppCategory
+        self.userIdleSeconds = userIdleSeconds
+        self.cursorPosition = cursorPosition
+        self.isBatteryLow = isBatteryLow
+    }
+
+    public static func categorize(appName: String, bundleID: String?) -> ActiveAppCategory {
+        let lower = (appName + " " + (bundleID ?? "")).lowercased()
+        if lower.contains("xcode") || lower.contains("code") || lower.contains("terminal")
+            || lower.contains("iterm") || lower.contains("cursor") || lower.contains("warp")
+            || lower.contains("jetbrains") || lower.contains("ghostty") {
+            return .coding
+        }
+        if lower.contains("spotify") || lower.contains("music") || lower.contains("soundcloud") {
+            return .music
+        }
+        if lower.contains("vlc") || lower.contains("quicktime") || lower.contains("youtube")
+            || lower.contains("iina") || lower.contains("tv") {
+            return .video
+        }
+        if lower.contains("notes") || lower.contains("notion") || lower.contains("pages")
+            || lower.contains("slack") || lower.contains("mail") || lower.contains("obsidian") {
+            return .writing
+        }
+        if lower.contains("safari") || lower.contains("chrome") || lower.contains("firefox")
+            || lower.contains("arc") || lower.contains("brave") || lower.contains("edge") {
+            return .browser
+        }
+        return .general
+    }
+}
+
+/// Visual particle effect emitted by Deskling behaviors.
+public enum ParticleKind: String, Sendable {
+    case crumb
+    case heart
+    case zzz
+    case sparkle
+    case sweat
+    case musicNote
+    case bathroomMist
+    case popcorn
+    case dustPuff
+}
+
+public struct Particle: Identifiable, Sendable {
+    public let id: UUID
+    public var kind: ParticleKind
+    public var position: Vec2
+    public var velocity: Vec2
+    public var age: Double
+    public var lifetime: Double
+    public var size: Double
+    public var rotation: Double
+    public var colorIndex: Int
+
+    public init(
+        kind: ParticleKind,
+        position: Vec2,
+        velocity: Vec2,
+        lifetime: Double,
+        size: Double = 6,
+        colorIndex: Int = 0
+    ) {
+        self.id = UUID()
+        self.kind = kind
+        self.position = position
+        self.velocity = velocity
+        self.age = 0
+        self.lifetime = lifetime
+        self.size = size
+        self.rotation = Double.random(in: -0.4...0.4)
+        self.colorIndex = colorIndex
+    }
+
+    public var progress: Double {
+        min(max(age / max(lifetime, 0.001), 0), 1)
+    }
+
+    public var isExpired: Bool {
+        age >= lifetime
+    }
+}
+
+/// Sound cues emitted by the pure core engine and synthesized by the platform audio engine.
+public enum SoundCue: Equatable, Sendable {
+    case step(species: CharacterSpecies)
+    case jump(species: CharacterSpecies)
+    case land(species: CharacterSpecies)
+    case parachuteOpen
+    case munch(species: CharacterSpecies)
+    case bathroomSplash
+    case happyChirp(species: CharacterSpecies)
+    case sleepyYawn
+    case wave(species: CharacterSpecies)
+    case grab
+}
