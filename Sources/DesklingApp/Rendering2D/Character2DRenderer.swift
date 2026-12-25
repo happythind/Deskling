@@ -22,7 +22,7 @@ final class Character2DRenderer: CharacterRendererProtocol {
         ctx.translateBy(x: pos.x, y: pos.y)
 
         // Soft contact shadow when grounded
-        if actor.state != .jumping && actor.state != .falling && actor.state != .parachuting && actor.state != .dragged {
+        if actor.state != .jumping && actor.state != .falling && actor.state != .parachuting && actor.state != .dragged && actor.state != .hangingFromEdge {
             ctx.setFillColor(NSColor.black.withAlphaComponent(0.20).cgColor)
             ctx.fillEllipse(in: CGRect(x: -15 * scale, y: -3 * scale, width: 30 * scale, height: 6 * scale))
         }
@@ -47,8 +47,12 @@ final class Character2DRenderer: CharacterRendererProtocol {
             walkBob = abs(CGFloat(sin(actor.animTime * 14.0))) * 4.5 * scale
         case .discoDancing:
             walkBob = abs(CGFloat(sin(actor.animTime * 12.0))) * 6.5 * scale
+        case .buttonBouncing:
+            walkBob = abs(CGFloat(sin(actor.animTime * 8.5))) * 12.5 * scale
         case .pushups:
             walkBob = (0.5 + 0.5 * CGFloat(sin(actor.animTime * 9.5))) * 5.0 * scale
+        case .huggingLogo:
+            walkBob = abs(CGFloat(sin(actor.animTime * 4.5))) * 2.0 * scale
         default:
             walkBob = 0
         }
@@ -58,8 +62,16 @@ final class Character2DRenderer: CharacterRendererProtocol {
         let sy = CGFloat(actor.squashY) * breath
 
         ctx.translateBy(x: 0, y: walkBob)
-        if actor.state == .bellySliding {
+        if actor.state == .hangingFromEdge {
+            // Pendulum swing underneath the letters/bar!
+            let swing = CGFloat(sin(actor.animTime * 4.2)) * 0.18
+            ctx.translateBy(x: 0, y: 34 * scale)
+            ctx.rotate(by: swing)
+            ctx.translateBy(x: 0, y: -34 * scale)
+        } else if actor.state == .bellySliding {
             ctx.rotate(by: actor.facingRight ? -0.28 : 0.28)
+        } else if actor.state == .barSliding {
+            ctx.rotate(by: actor.facingRight ? -0.14 : 0.14)
         } else if actor.state == .pushups {
             ctx.translateBy(x: 0, y: 6 * scale)
             ctx.rotate(by: actor.facingRight ? -0.34 : 0.34)
@@ -75,6 +87,12 @@ final class Character2DRenderer: CharacterRendererProtocol {
         }
         ctx.scaleBy(x: sx * scale, y: sy * scale)
 
+        // Tiny skateboard underneath when bar-surfing!
+        if actor.state == .barSliding {
+            drawMiniSkateboard(in: ctx)
+            ctx.translateBy(x: 0, y: 4.5)
+        }
+
         // Draw species body with clean outlines & balanced face geometry
         switch actor.species {
         case .bloop:   drawBloop(actor: actor, in: ctx)
@@ -82,6 +100,11 @@ final class Character2DRenderer: CharacterRendererProtocol {
         case .mochi:   drawMochiCat(actor: actor, in: ctx)
         case .pip:     drawPipBird(actor: actor, in: ctx)
         case .nibbles: drawNibblesMouse(actor: actor, in: ctx)
+        }
+
+        // Little gripping paws reaching up onto the letters/bar when hanging!
+        if actor.state == .hangingFromEdge {
+            drawHangingPaws(in: ctx)
         }
 
         // State-specific creative props (drawn cleanly outside face region)
@@ -465,7 +488,7 @@ final class Character2DRenderer: CharacterRendererProtocol {
         ctx.fillEllipse(in: CGRect(x: leftX - 6.8, y: eyeY - 5.2, width: 5.4, height: 3.2))
         ctx.fillEllipse(in: CGRect(x: rightX + 1.4, y: eyeY - 5.2, width: 5.4, height: 3.2))
 
-        let happyEyes = actor.state == .happyPet || actor.state == .bellySliding || actor.state == .waving || actor.state == .discoDancing || actor.state == .sippingChai
+        let happyEyes = actor.state == .happyPet || actor.state == .bellySliding || actor.state == .barSliding || actor.state == .waving || actor.state == .discoDancing || actor.state == .sippingChai || actor.state == .buttonBouncing || actor.state == .huggingLogo
         let closedEyes = actor.isBlinking || actor.state == .sleeping
         let dizzyEyes = actor.state == .tripped
 
@@ -755,6 +778,28 @@ final class Character2DRenderer: CharacterRendererProtocol {
             ctx.fillEllipse(in: CGRect(x: 17, y: 12, width: 5, height: 5))
         default:
             break
+        }
+    }
+
+    private func drawMiniSkateboard(in ctx: CGContext) {
+        // Tiny teal-coral skateboard deck with 2 rolling wheels
+        let deck = CGPath(roundedRect: CGRect(x: -16, y: 2.0, width: 32, height: 3.4), cornerWidth: 1.7, cornerHeight: 1.7, transform: nil)
+        ctx.setFillColor(NSColor(calibratedRed: 0.98, green: 0.44, blue: 0.36, alpha: 1).cgColor)
+        ctx.addPath(deck); ctx.fillPath()
+        ctx.setFillColor(NSColor(calibratedRed: 0.20, green: 0.24, blue: 0.32, alpha: 1).cgColor)
+        ctx.fillEllipse(in: CGRect(x: -11, y: 0, width: 4.0, height: 3.5))
+        ctx.fillEllipse(in: CGRect(x: 7, y: 0, width: 4.0, height: 3.5))
+    }
+
+    private func drawHangingPaws(in ctx: CGContext) {
+        // Two adorable gripping paws clamped right onto the letters/bar overhead!
+        ctx.setFillColor(NSColor.white.withAlphaComponent(0.95).cgColor)
+        ctx.setStrokeColor(NSColor(calibratedRed: 0.22, green: 0.28, blue: 0.38, alpha: 0.85).cgColor)
+        ctx.setLineWidth(1.4)
+        for px: CGFloat in [-10, 4] {
+            let paw = CGRect(x: px, y: 31.5, width: 6.5, height: 6.5)
+            ctx.fillEllipse(in: paw)
+            ctx.strokeEllipse(in: paw)
         }
     }
 }

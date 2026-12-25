@@ -25,6 +25,7 @@ final class DesklingAppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         appState = DesklingAppState()
+        appState.applyDockVisibility()
 
         overlayController = OverlayWindowController(
             world: appState.world,
@@ -32,6 +33,9 @@ final class DesklingAppDelegate: NSObject, NSApplicationDelegate {
                 self?.openPreferences()
             }
         )
+        overlayController.onSensedCountUpdate = { [weak self] count in
+            self?.appState.sensedElementCount = count
+        }
 
         setupMenuBar()
         setupGlobalHotkey()
@@ -48,8 +52,7 @@ final class DesklingAppDelegate: NSObject, NSApplicationDelegate {
     private func setupMenuBar() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = statusItem.button {
-            button.image = NSImage(systemSymbolName: "sparkles", accessibilityDescription: "Deskling")
-            button.image?.isTemplate = true
+            button.image = makeBloopMenuBarIcon()
             button.action = #selector(togglePopover(_:))
             button.target = self
             button.toolTip = "Deskling — Screen-Aware Desktop Companions"
@@ -70,6 +73,34 @@ final class DesklingAppDelegate: NSObject, NSApplicationDelegate {
                 }
             )
         )
+    }
+
+    /// Draws an adorable crisp monochrome Bloop mascot template icon for the macOS Menu Bar.
+    private func makeBloopMenuBarIcon() -> NSImage {
+        let img = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { rect in
+            NSColor.labelColor.setStroke()
+            NSColor.labelColor.setFill()
+
+            // Sprout stem & glowing bulb
+            let stem = NSBezierPath()
+            stem.lineWidth = 1.4
+            stem.move(to: NSPoint(x: 9, y: 12.5))
+            stem.line(to: NSPoint(x: 9, y: 14.8))
+            stem.stroke()
+            NSBezierPath(ovalIn: NSRect(x: 7.3, y: 14.4, width: 3.4, height: 3.4)).fill()
+
+            // Cute mochi body outline
+            let body = NSBezierPath(roundedRect: NSRect(x: 2.2, y: 2.0, width: 13.6, height: 10.8), xRadius: 5.2, yRadius: 5.0)
+            body.lineWidth = 1.5
+            body.stroke()
+
+            // Two tiny eyes
+            NSBezierPath(ovalIn: NSRect(x: 5.5, y: 6.4, width: 2.0, height: 2.2)).fill()
+            NSBezierPath(ovalIn: NSRect(x: 10.5, y: 6.4, width: 2.0, height: 2.2)).fill()
+            return true
+        }
+        img.isTemplate = true
+        return img
     }
 
     private func setupGlobalHotkey() {

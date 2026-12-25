@@ -15,6 +15,8 @@ final class OverlayWindowController {
     private var scanTimer: Timer?
     private var lastFrameTime: TimeInterval = ProcessInfo.processInfo.systemUptime
 
+    var onSensedCountUpdate: ((Int) -> Void)?
+
     init(world: DesklingWorld, onOpenSettings: @escaping () -> Void) {
         self.world = world
 
@@ -43,6 +45,36 @@ final class OverlayWindowController {
         self.canvasView.onOpenSettings = onOpenSettings
         panel.contentView = canvasView
 
+        // Live drop-probe: temporarily make panel click-through so AX probes the exact icon/button/logo/text underneath!
+        self.canvasView.onDropProbe = { [weak self] localPoint in
+            guard let self else { return nil }
+            let frame = self.panel.frame
+            let screenPt = Vec2(x: localPoint.x + Double(frame.minX), y: localPoint.y + Double(frame.minY))
+            let wasIgnoring = self.panel.ignoresMouseEvents
+            self.panel.ignoresMouseEvents = true
+            let rawHit = self.axScanner.probeDropSurface(atAppKitPoint: screenPt, screenFrame: frame)
+            self.panel.ignoresMouseEvents = wasIgnoring
+
+            if let hit = rawHit {
+                let localized = Surface(
+                    id: hit.id,
+                    kind: hit.kind,
+                    frame: Rect2D(
+                        x: hit.frame.x - Double(frame.minX),
+                        y: hit.frame.y - Double(frame.minY),
+                        width: hit.frame.width,
+                        height: hit.frame.height
+                    ),
+                    label: hit.label,
+                    windowID: hit.windowID,
+                    isFrontmost: hit.isFrontmost
+                )
+                self.world.registerDropSurface(localized)
+                return localized
+            }
+            return self.world.bestDropSurface(near: localPoint)
+        }
+
         NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification,
             object: nil,
@@ -67,9 +99,9 @@ final class OverlayWindowController {
             }
         }
 
-        // Poll live windows & UI buttons ~2.5x per second (super low CPU overhead)
+        // Poll live windows, Desktop icons, bars, logos & text ~2x per second
         scanTimer?.invalidate()
-        scanTimer = Timer.scheduledTimer(withTimeInterval: 0.40, repeats: true) { [weak self] _ in
+        scanTimer = Timer.scheduledTimer(withTimeInterval: 0.50, repeats: true) { [weak self] _ in
             Task { @MainActor in
                 self?.refreshDesktopSurfaces()
             }
@@ -100,7 +132,7 @@ final class OverlayWindowController {
         let frame = panel.frame
         var detected = windowScanner.scanWindowSurfaces(screenFrame: frame)
         if world.settings.buttonSensingEnabled {
-            detected.append(contentsOf: axScanner.scanFrontmostAppBoxes(screenFrame: frame))
+            detected.append(contentsOf: axScanner.scanInteractiveSurfaces(screenFrame: frame))
         }
         // Shift into overlay-local view coordinates (supports secondary displays with non-zero origins)
         let originX = Double(frame.minX)
@@ -122,6 +154,9 @@ final class OverlayWindowController {
         }
         world.updateSurfaces(localized)
         world.context = windowScanner.scanDesktopContext()
+
+        let interactiveCount = localized.filter { $0.kind != .screenFloor && $0.kind != .dock }.count
+        onSensedCountUpdate?(interactiveCount)
     }
 
     private func tickFrame() {

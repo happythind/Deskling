@@ -156,6 +156,41 @@ public final class DesklingWorld {
         return nil
     }
 
+    /// Registers an element freshly probed at a drag-drop coordinate so the Deskling stays supported on it!
+    public func registerDropSurface(_ surface: Surface) {
+        if !surfaces.contains(where: { $0.id == surface.id }) {
+            surfaces.append(surface)
+        }
+    }
+
+    /// Finds the closest non-floor UI surface (icon, button, logo, bar, text, window) near a drag-drop point.
+    public func bestDropSurface(near point: Vec2) -> Surface? {
+        var best: Surface?
+        var bestScore = Double.infinity
+
+        for surf in surfaces {
+            guard surf.kind != .screenFloor else { continue }
+            // Expand hitbox slightly around top & body so dropping slightly above an icon snaps cleanly!
+            let hitExpanded = Rect2D(
+                x: surf.leftX - 18,
+                y: surf.bottomY - 26,
+                width: surf.width + 36,
+                height: surf.height + 64
+            )
+            guard hitExpanded.contains(point) else { continue }
+
+            // Strongly prefer compact UI elements (icons, buttons, bars, text) over giant background windows
+            let areaPenalty = (surf.width * surf.height) / 50_000.0
+            let distToTop = abs(point.y - surf.topY) + abs(point.x - surf.midX) * 0.25
+            let score = distToTop + areaPenalty
+            if score < bestScore {
+                bestScore = score
+                best = surf
+            }
+        }
+        return best
+    }
+
     /// Spawns a visual particle into the shared particle pool.
     public func spawnParticle(_ particle: Particle) {
         if particles.count < 160 {

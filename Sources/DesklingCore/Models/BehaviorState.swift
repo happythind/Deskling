@@ -27,6 +27,11 @@ public enum BehaviorState: String, Codable, Sendable {
     case pushups
     case fishing
     case tripped
+    // v1.2 Shape-Aware UI Toy Interactions
+    case hangingFromEdge
+    case barSliding
+    case buttonBouncing
+    case huggingLogo
 }
 
 /// Active desktop context inferred from frontmost application and user idle activity.

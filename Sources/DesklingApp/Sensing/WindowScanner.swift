@@ -3,16 +3,16 @@ import CoreGraphics
 import DesklingCore
 import IOKit.ps
 
-/// Scans live macOS windows, the Dock, active application context, user idle time, and battery status.
+/// Scans live macOS windows, the Dock, Menu Bar underside, active app context, idle time, and battery status.
 @MainActor
 final class WindowScanner {
     private let ownPID = ProcessInfo.processInfo.processIdentifier
 
-    /// Returns all walkable screen surfaces (floor, Dock, and visible desktop windows) in AppKit coordinates (+Y UP).
+    /// Returns all walkable/hangable window surfaces in AppKit coordinates (+Y UP).
     func scanWindowSurfaces(screenFrame: NSRect) -> [Surface] {
         var results: [Surface] = []
 
-        // 1. Always include screen floor so Desklings never fall into the void.
+        // 1. Screen floor safety net
         results.append(Surface(
             id: "screen-floor",
             kind: .screenFloor,
@@ -20,9 +20,11 @@ final class WindowScanner {
             label: "Desktop"
         ))
 
-        // 2. Detect Dock region from visibleFrame difference.
-        if let screen = NSScreen.screens.first(where: { $0.frame.intersects(screenFrame) }) ?? NSScreen.main {
+        let screen = NSScreen.screens.first(where: { $0.frame.intersects(screenFrame) }) ?? NSScreen.main
+        if let screen {
             let visible = screen.visibleFrame
+
+            // 2. macOS Dock top ledge
             let dockHeight = visible.minY - screen.frame.minY
             if dockHeight > 12 {
                 let dockWidth = min(screen.frame.width * 0.72, max(360, screen.frame.width - 240))
@@ -34,9 +36,20 @@ final class WindowScanner {
                     label: "Dock"
                 ))
             }
+
+            // 3. macOS Menu Bar (hangable bar right at the top of the screen!)
+            let menuBarH = screen.frame.maxY - visible.maxY
+            if menuBarH >= 20 {
+                results.append(Surface(
+                    id: "macos-menubar",
+                    kind: .bar,
+                    frame: Rect2D(x: screen.frame.minX + 40, y: visible.maxY, width: screen.frame.width - 80, height: menuBarH),
+                    label: "Menu Bar"
+                ))
+            }
         }
 
-        // Primary display height is required to flip Quartz top-left coordinates to AppKit bottom-left coordinates.
+        // Primary display height converts Quartz top-left coordinates to AppKit bottom-left coordinates.
         let primaryHeight = NSScreen.screens.first?.frame.height ?? screenFrame.height
         let frontmostPID = NSWorkspace.shared.frontmostApplication?.processIdentifier
 
@@ -47,7 +60,7 @@ final class WindowScanner {
 
         var acceptedWindowCount = 0
         for info in windowInfoList {
-            guard acceptedWindowCount < 24 else { break }
+            guard acceptedWindowCount < 28 else { break }
 
             guard let layer = info[kCGWindowLayer as String] as? Int, layer == 0 else { continue }
             guard let pid = info[kCGWindowOwnerPID as String] as? Int32, pid != ownPID else { continue }
@@ -57,11 +70,7 @@ final class WindowScanner {
             var cgRect = CGRect.zero
             guard CGRectMakeWithDictionaryRepresentation(boundsDict as CFDictionary, &cgRect) else { continue }
 
-            // Filter out tiny invisible helper windows or full-screen desktop backdrops
-            guard cgRect.width >= 120, cgRect.height >= 70 else { continue }
-            if cgRect.width >= screenFrame.width * 0.99 && cgRect.height >= screenFrame.height * 0.96 {
-                continue
-            }
+            guard cgRect.width >= 90, cgRect.height >= 45 else { continue }
 
             let appKitRect = Surface.convertQuartzToAppKit(
                 quartzRect: Rect2D(
@@ -73,7 +82,6 @@ final class WindowScanner {
                 primaryScreenHeight: Double(primaryHeight)
             )
 
-            // Ensure ledge is visible on current screen
             let screenRect2D = Rect2D(
                 x: Double(screenFrame.minX),
                 y: Double(screenFrame.minY),
@@ -81,10 +89,37 @@ final class WindowScanner {
                 height: Double(screenFrame.height)
             )
             guard appKitRect.intersects(screenRect2D) else { continue }
-            guard appKitRect.maxY <= Double(screenFrame.maxY) - 24 else { continue }
 
             let winID = info[kCGWindowNumber as String] as? Int ?? acceptedWindowCount
             let ownerName = (info[kCGWindowOwnerName as String] as? String) ?? "Window"
+            let isFront = (pid == frontmostPID)
+
+            // If window is maximized / tucked right under the Menu Bar, expose its toolbar ledge (~54pt down)
+            // so Desklings ALWAYS have a playable upper bar even on maximized MacBook apps!
+            let isMaximized = cgRect.width >= screenFrame.width * 0.94 && cgRect.height >= screenFrame.height * 0.84
+            if isMaximized {
+                if isFront {
+                    let toolbarY = min(appKitRect.maxY - 56, Double(screenFrame.maxY) - 86)
+                    results.append(Surface(
+                        id: "win-toolbar-\(winID)",
+                        kind: .bar,
+                        frame: Rect2D(
+                            x: appKitRect.minX + 24,
+                            y: toolbarY - 24,
+                            width: max(180, appKitRect.width - 48),
+                            height: 24
+                        ),
+                        label: "\(ownerName) Bar",
+                        windowID: winID,
+                        isFrontmost: true
+                    ))
+                    acceptedWindowCount += 1
+                }
+                continue
+            }
+
+            // Regular floating window — allow ledges right up near the Menu Bar!
+            guard appKitRect.maxY <= Double(screenFrame.maxY) - 4 else { continue }
 
             results.append(Surface(
                 id: "win-\(winID)",
@@ -92,7 +127,7 @@ final class WindowScanner {
                 frame: appKitRect,
                 label: ownerName,
                 windowID: winID,
-                isFrontmost: pid == frontmostPID
+                isFrontmost: isFront
             ))
             acceptedWindowCount += 1
         }

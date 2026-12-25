@@ -87,12 +87,78 @@ public final class DesklingActor: Identifiable {
         }
     }
 
-    public func endDrag() {
+    public func endDrag(
+        snappedSurface: Surface? = nil,
+        characterSize: Double = 48,
+        emitSound: ((SoundCue) -> Void)? = nil
+    ) {
         guard isBeingDragged else { return }
         isBeingDragged = false
+        ignoredSurfaceID = nil
+
+        // If dropped directly onto or right above a sensed icon, button, bar, or text line, magnet-snap onto it!
+        let gentleDrop = hypot(velocity.x, velocity.y) < 380
+        if gentleDrop, let surf = snappedSurface {
+            velocity = .zero
+            currentSurfaceID = surf.id
+            activeQuest = nil
+            stateTimer = 0
+            squashX = 1.20
+            squashY = 0.80
+
+            switch surf.kind {
+            case .textLine where surf.isHangable:
+                // Grab the letters and swing underneath!
+                position.x = min(max(position.x, surf.leftX + 10), max(surf.leftX + 10, surf.rightX - 10))
+                position.y = surf.bottomY - characterSize * 0.72
+                state = .hangingFromEdge
+                stateDuration = 5.2
+                showThought("Hanging on! 🐒", for: 2.4)
+                emitSound?(.grab)
+                return
+
+            case .bar where surf.width >= 110:
+                position.x = min(max(position.x, surf.leftX + 14), max(surf.leftX + 14, surf.rightX - 14))
+                position.y = surf.topY
+                state = .barSliding
+                stateDuration = 3.2
+                let destX = position.x < surf.midX ? (surf.rightX - 16) : (surf.leftX + 16)
+                activeQuest = DesklingQuest(kind: .slideOnBar, targetSurfaceID: surf.id, targetPoint: Vec2(x: destX, y: surf.topY), thoughtText: "Bar slide! 🛹", duration: 3.2)
+                showThought("Bar slide! 🛹", for: 2.2)
+                emitSound?(.land(species: species))
+                return
+
+            case .iconOrLogo:
+                position.x = surf.midX
+                position.y = surf.topY
+                state = .huggingLogo
+                stateDuration = 4.6
+                showThought("Comfy icon! ⭐", for: 2.4)
+                emitSound?(.happyChirp(species: species))
+                return
+
+            case .uiBox:
+                position.x = min(max(position.x, surf.leftX + 8), max(surf.leftX + 8, surf.rightX - 8))
+                position.y = surf.topY
+                state = .buttonBouncing
+                stateDuration = 4.2
+                showThought("Boing boing! 🟢", for: 2.2)
+                emitSound?(.jump(species: species))
+                return
+
+            default:
+                position.x = min(max(position.x, surf.leftX + 12), max(surf.leftX + 12, surf.rightX - 12))
+                position.y = surf.topY
+                state = .sitting
+                stateDuration = 3.0
+                showThought("Nice spot! ✨", for: 2.0)
+                emitSound?(.land(species: species))
+                return
+            }
+        }
+
         state = .falling
         fallStartY = position.y
-        ignoredSurfaceID = nil
     }
 
     /// Call when cursor gently moves over the character without clicking.
@@ -313,7 +379,7 @@ public final class DesklingActor: Identifiable {
         case .climbingLeftEdge, .climbingRightEdge:
             stepClimbing(dt: clampedDt, surfaces: surfaces, emitSound: emitSound)
 
-        case .walking, .bellySliding:
+        case .walking, .bellySliding, .barSliding:
             stepGroundedMove(dt: clampedDt, worldBounds: worldBounds, currentSurface: currentSurface, surfaces: surfaces, context: context, settings: settings, emitParticle: emitParticle, emitSound: emitSound)
 
         case .eating:
@@ -531,6 +597,78 @@ public final class DesklingActor: Identifiable {
                 pickNextAutonomousAction(currentSurface: currentSurface, surfaces: surfaces, context: context, settings: settings, emitSound: emitSound)
             }
 
+        case .hangingFromEdge:
+            // Stay latched beneath the letters/bar edge and swing playfully!
+            if let surf = currentSurface {
+                position.y = surf.bottomY - settings.characterSize * 0.72
+                position.x = min(max(position.x, surf.leftX + 10), max(surf.leftX + 10, surf.rightX - 10))
+                if particleEmitCooldown <= 0 {
+                    particleEmitCooldown = 0.85
+                    emitParticle(Particle(
+                        kind: .sparkle,
+                        position: Vec2(x: position.x + Double.random(in: -10...10), y: surf.bottomY),
+                        velocity: Vec2(x: Double.random(in: -12...12), y: 16),
+                        lifetime: 0.7,
+                        size: 5
+                    ))
+                }
+                if stateTimer >= stateDuration {
+                    // Either pull up onto the top of the letters or drop gently with a hop!
+                    if Bool.random() {
+                        position.y = surf.topY
+                        squashX = 1.18
+                        squashY = 0.82
+                        showThought("Pulled up! 💪", for: 1.5)
+                        pickNextAutonomousAction(currentSurface: surf, surfaces: surfaces, context: context, settings: settings, emitSound: emitSound)
+                    } else {
+                        currentSurfaceID = nil
+                        ignoredSurfaceID = surf.id
+                        state = .falling
+                        fallStartY = position.y
+                        velocity = Vec2(x: (facingRight ? 1 : -1) * 45, y: 120)
+                        showThought("Wheee! ✨", for: 1.4)
+                    }
+                }
+            } else {
+                state = .falling
+                fallStartY = position.y
+            }
+
+        case .buttonBouncing:
+            verifySupportOrFall(currentSurface: currentSurface)
+            if particleEmitCooldown <= 0 {
+                particleEmitCooldown = 0.55
+                squashX = 0.85
+                squashY = 1.18
+                emitSound(.jump(species: species))
+                emitParticle(Particle(
+                    kind: .sparkle,
+                    position: Vec2(x: position.x + Double.random(in: -12...12), y: position.y + 4),
+                    velocity: Vec2(x: Double.random(in: -26...26), y: Double.random(in: 24...44)),
+                    lifetime: 0.65,
+                    size: 5
+                ))
+            }
+            if stateTimer >= stateDuration {
+                pickNextAutonomousAction(currentSurface: currentSurface, surfaces: surfaces, context: context, settings: settings, emitSound: emitSound)
+            }
+
+        case .huggingLogo:
+            verifySupportOrFall(currentSurface: currentSurface)
+            if particleEmitCooldown <= 0 {
+                particleEmitCooldown = 0.72
+                emitParticle(Particle(
+                    kind: .heart,
+                    position: Vec2(x: position.x + Double.random(in: -12...12), y: position.y + 34),
+                    velocity: Vec2(x: Double.random(in: -14...14), y: Double.random(in: 28...48)),
+                    lifetime: 1.0,
+                    size: 8
+                ))
+            }
+            if stateTimer >= stateDuration {
+                pickNextAutonomousAction(currentSurface: currentSurface, surfaces: surfaces, context: context, settings: settings, emitSound: emitSound)
+            }
+
         case .idle, .sitting, .happyPet, .waving, .peeking:
             verifySupportOrFall(currentSurface: currentSurface)
             if stateTimer >= stateDuration {
@@ -669,6 +807,29 @@ public final class DesklingActor: Identifiable {
                 stateTimer = 0
                 stateDuration = 3.2
                 showThought("Inspecting! 🔍", for: 2.2)
+            case .hangOnLetters where surface.isHangable:
+                state = .hangingFromEdge
+                stateTimer = 0
+                stateDuration = quest.duration
+                position.y = surface.bottomY - 34
+                showThought("Hanging on! 🐒", for: 2.4)
+            case .slideOnBar where surface.width >= 90:
+                state = .barSliding
+                stateTimer = 0
+                stateDuration = quest.duration
+                let destX = position.x < surface.midX ? (surface.rightX - 16) : (surface.leftX + 16)
+                activeQuest = DesklingQuest(kind: .slideOnBar, targetSurfaceID: surface.id, targetPoint: Vec2(x: destX, y: surface.topY), thoughtText: "Bar surf! 🛹", duration: quest.duration)
+                showThought("Bar surf! 🛹", for: 2.2)
+            case .bounceOnButton:
+                state = .buttonBouncing
+                stateTimer = 0
+                stateDuration = quest.duration
+                showThought("Boing boing! 🟢", for: 2.2)
+            case .hugIconLogo:
+                state = .huggingLogo
+                stateTimer = 0
+                stateDuration = quest.duration
+                showThought("My shiny icon! ⭐", for: 2.4)
             default:
                 state = .idle
                 stateTimer = 0
@@ -734,7 +895,7 @@ public final class DesklingActor: Identifiable {
         position.y = surf.topY
 
         let boost = chaiBoostTimer > 0 ? 1.35 : 1.0
-        let speed = ((state == .bellySliding) ? (species.walkSpeed * 1.95) : species.walkSpeed) * boost
+        let speed = ((state == .bellySliding || state == .barSliding) ? (species.walkSpeed * 2.1) : species.walkSpeed) * boost
         let targetX = activeQuest?.targetPoint?.x ?? (facingRight ? surf.rightX - 16 : surf.leftX + 16)
         let dx = targetX - position.x
 
@@ -786,14 +947,15 @@ public final class DesklingActor: Identifiable {
         facingRight = dx >= 0
         position.x += (facingRight ? 1.0 : -1.0) * speed * dt
 
-        if state == .bellySliding && particleEmitCooldown <= 0 {
-            particleEmitCooldown = 0.14
+        if (state == .bellySliding || state == .barSliding) && particleEmitCooldown <= 0 {
+            particleEmitCooldown = 0.12
             emitParticle(Particle(
-                kind: .sparkle,
+                kind: state == .barSliding ? .rainbowStar : .sparkle,
                 position: Vec2(x: position.x - (facingRight ? 12 : -12), y: position.y + 4),
                 velocity: Vec2(x: (facingRight ? -24 : 24), y: Double.random(in: 8...22)),
-                lifetime: 0.4,
-                size: 4
+                lifetime: 0.45,
+                size: 5,
+                colorIndex: Int.random(in: 0...5)
             ))
         } else if stepSoundCooldown <= 0 {
             stepSoundCooldown = 0.36
@@ -842,10 +1004,35 @@ public final class DesklingActor: Identifiable {
         showThought(quest.thoughtText, for: min(2.6, quest.duration))
 
         switch quest.kind {
-        case .leapToLowerSurface, .leapToHigherSurface, .inspectNewWindow:
+        case .leapToLowerSurface, .leapToHigherSurface, .inspectNewWindow,
+             .hangOnLetters, .slideOnBar, .bounceOnButton, .hugIconLogo:
+            // If targeting our CURRENT surface, start the shape-aware toy play immediately!
+            if quest.targetSurfaceID == currentSurface?.id || quest.targetPoint == nil {
+                switch quest.kind {
+                case .hangOnLetters:
+                    state = .hangingFromEdge
+                    emitSound(.grab)
+                    return
+                case .slideOnBar:
+                    state = .barSliding
+                    squashX = 1.18
+                    squashY = 0.84
+                    return
+                case .bounceOnButton:
+                    state = .buttonBouncing
+                    emitSound(.jump(species: species))
+                    return
+                case .hugIconLogo:
+                    state = .huggingLogo
+                    emitSound(.happyChirp(species: species))
+                    return
+                default:
+                    break
+                }
+            }
             if let targetPt = quest.targetPoint {
                 if let launchVel = physics.computeJumpVelocity(from: position, to: targetPt, species: species) {
-                    let ignore = (quest.kind == .leapToLowerSurface) ? currentSurface?.id : nil
+                    let ignore = (quest.kind == .leapToLowerSurface || targetPt.y < position.y - 16) ? currentSurface?.id : nil
                     launchJump(velocity: launchVel, ignoreSurface: ignore, thought: quest.thoughtText, emitSound: emitSound)
                     return
                 }

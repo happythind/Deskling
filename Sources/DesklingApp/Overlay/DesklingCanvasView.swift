@@ -13,6 +13,7 @@ final class DesklingCanvasView: NSView {
     private var lastDragTimestamp: TimeInterval = 0
 
     var onOpenSettings: (() -> Void)?
+    var onDropProbe: ((Vec2) -> Surface?)?
 
     init(frame: NSRect, world: DesklingWorld) {
         self.world = world
@@ -33,6 +34,11 @@ final class DesklingCanvasView: NSView {
         ctx.clear(bounds)
 
         guard !world.settings.isPaused else { return }
+
+        // Optional visual debug overlay showing every sensed button, icon, logo, bar & letter!
+        if world.settings.showSensedBoxesDebug {
+            drawSensedBoxesDebug(in: ctx)
+        }
 
         // Render particles behind/around characters
         particleRenderer.draw(particles: world.particles, in: ctx)
@@ -72,7 +78,30 @@ final class DesklingCanvasView: NSView {
         }
     }
 
-    // MARK: - Mouse Interaction (Pick up, Toss, Pet, Right-Click Menu)
+    private func drawSensedBoxesDebug(in ctx: CGContext) {
+        ctx.saveGState()
+        ctx.setLineWidth(1.6)
+        ctx.setLineDash(phase: 0, lengths: [4, 3])
+        for surf in world.surfaces where surf.kind != .screenFloor {
+            let color: NSColor
+            switch surf.kind {
+            case .iconOrLogo: color = NSColor.systemPink
+            case .textLine:   color = NSColor.systemPurple
+            case .bar:        color = NSColor.systemGreen
+            case .uiBox:      color = NSColor.systemYellow
+            case .dock:       color = NSColor.systemOrange
+            default:          color = NSColor.systemTeal
+            }
+            let r = CGRect(x: surf.frame.x, y: surf.frame.y, width: surf.frame.width, height: surf.frame.height)
+            ctx.setStrokeColor(color.withAlphaComponent(0.78).cgColor)
+            ctx.stroke(r)
+            ctx.setFillColor(color.withAlphaComponent(0.85).cgColor)
+            ctx.fill(CGRect(x: r.minX, y: r.maxY - 2, width: r.width, height: 2.5))
+        }
+        ctx.restoreGState()
+    }
+
+    // MARK: - Mouse Interaction (Pick up, Toss, Drop-Snap, Pet, Right-Click Menu)
 
     override func mouseDown(with event: NSEvent) {
         let pt = convertToVec2(event)
@@ -100,8 +129,19 @@ final class DesklingCanvasView: NSView {
     }
 
     override func mouseUp(with event: NSEvent) {
-        draggedActor?.endDrag()
+        guard let actor = draggedActor else { return }
         draggedActor = nil
+        let dropPt = convertToVec2(event)
+
+        // Probe the exact icon, logo, button, bar, or text underneath the drop point!
+        let probed = onDropProbe?(dropPt) ?? world.bestDropSurface(near: dropPt)
+        actor.endDrag(
+            snappedSurface: probed,
+            characterSize: world.settings.characterSize
+        ) { [weak self] cue in
+            guard let self, self.world.settings.soundEnabled else { return }
+            self.world.onSoundCue?(cue)
+        }
     }
 
     override func rightMouseDown(with event: NSEvent) {

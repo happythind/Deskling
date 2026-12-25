@@ -34,6 +34,7 @@ struct PreferencesWindowView: View {
     private var generalTab: some View {
         Form {
             Toggle("Launch Deskling at Login", isOn: $appState.settings.launchAtLogin)
+            Toggle("Show Bloop Icon in Dock", isOn: $appState.settings.showInDock)
             Toggle("Enable Sound Effects", isOn: $appState.settings.soundEnabled)
             Slider(value: $appState.settings.soundVolume, in: 0.05...1.0) {
                 Text("Sound Volume")
@@ -67,10 +68,11 @@ struct PreferencesWindowView: View {
             Toggle("Show Cute Thought Bubbles", isOn: $appState.settings.showThoughtBubbles)
             Toggle("Cheeky Edge Bathroom Antics 🫣", isOn: $appState.settings.bathroomAnticsEnabled)
             Toggle("App-Aware Moods (Coding, Music, Video)", isOn: $appState.settings.appReactionsEnabled)
-            Toggle("Sense Buttons & UI Boxes Inside Apps", isOn: $appState.settings.buttonSensingEnabled)
+            Toggle("Sense Icons, Buttons, Bars & Letters", isOn: $appState.settings.buttonSensingEnabled)
+            Toggle("Highlight Sensed Boxes (Visual Debug)", isOn: $appState.settings.showSensedBoxesDebug)
 
             Section {
-                Text("Tip: Hover gently over a Deskling to pet them, drag to pick up & toss, or right-click any Deskling for quick actions.")
+                Text("Tip: Drag & drop a Deskling onto any Desktop icon, button, bar, or line of text — they snap right onto it! Hover to pet, or right-click for quick antics.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -118,7 +120,7 @@ struct PreferencesWindowView: View {
         VStack(spacing: 10) {
             Text("✨🐧🐱🐦🐭")
                 .font(.largeTitle)
-            Text("Deskling v1.0.0 (2D Edition)")
+            Text("Deskling v1.2.0 (2D Edition)")
                 .font(.title3.bold())
             Text("Tiny, screen-aware desktop companions for macOS.\nBuilt natively with Swift, AppKit, CoreGraphics & AVAudioEngine.")
                 .font(.caption)

@@ -1,3 +1,4 @@
+import AppKit
 import Combine
 import DesklingCore
 import Foundation
@@ -16,6 +17,7 @@ final class DesklingAppState: ObservableObject {
     }
 
     @Published var accessibilityGranted: Bool = AccessibilityBoxScanner.isAccessibilityAuthorized
+    @Published var sensedElementCount: Int = 0
 
     let world: DesklingWorld
     let soundSynth: SoundSynthesizer
@@ -70,12 +72,17 @@ final class DesklingAppState: ObservableObject {
         }
     }
 
+    func applyDockVisibility() {
+        NSApp.setActivationPolicy(settings.showInDock ? .regular : .accessory)
+    }
+
     private func applySettingsToEngine() {
         world.settings = settings
         world.syncRoster(to: settings.activeRoster)
         soundSynth.isEnabled = settings.soundEnabled
         soundSynth.volume = Float(settings.soundVolume)
         updateLaunchAtLogin(enabled: settings.launchAtLogin)
+        applyDockVisibility()
     }
 
     private func updateLaunchAtLogin(enabled: Bool) {

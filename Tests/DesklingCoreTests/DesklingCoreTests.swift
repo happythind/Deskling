@@ -82,4 +82,24 @@ final class DesklingCoreTests: XCTestCase {
         XCTAssertEqual(DesktopContext.categorize(appName: "Spotify", bundleID: "com.spotify.client"), .music)
         XCTAssertEqual(DesktopContext.categorize(appName: "VLC", bundleID: nil), .video)
     }
+
+    func testDropSnapOntoIconBarAndHangableText() {
+        let icon = Surface(id: "icon-1", kind: .iconOrLogo, frame: Rect2D(x: 200, y: 400, width: 64, height: 64), label: "Finder Icon")
+        let bar = Surface(id: "bar-1", kind: .bar, frame: Rect2D(x: 300, y: 500, width: 260, height: 32), label: "Search Bar")
+        let letters = Surface(id: "txt-1", kind: .textLine, frame: Rect2D(x: 400, y: 600, width: 140, height: 28), label: "Hello World")
+
+        let actor = DesklingActor(species: .bloop, startPosition: Vec2(x: 230, y: 470))
+        actor.beginDrag(at: Vec2(x: 230, y: 470)) { _ in }
+        actor.endDrag(snappedSurface: icon, characterSize: 48)
+        XCTAssertEqual(actor.state, .huggingLogo)
+        XCTAssertEqual(actor.currentSurfaceID, "icon-1")
+
+        actor.beginDrag(at: Vec2(x: 340, y: 536)) { _ in }
+        actor.endDrag(snappedSurface: bar, characterSize: 48)
+        XCTAssertEqual(actor.state, .barSliding)
+
+        actor.beginDrag(at: Vec2(x: 450, y: 615)) { _ in }
+        actor.endDrag(snappedSurface: letters, characterSize: 48)
+        XCTAssertEqual(actor.state, .hangingFromEdge)
+    }
 }

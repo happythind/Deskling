@@ -21,13 +21,14 @@ public struct PhysicsEngine: Sendable {
         let dy = target.y - start.y
         let g = abs(Self.gravity)
 
-        // Check vertical reachability
-        if dy > species.maxJumpHeight * 1.15 {
+        // Generous vertical jump reach so Desklings easily hop from Dock up to desktop icons, bars & windows!
+        let verticalCap = max(species.maxJumpHeight * 2.1, 360.0)
+        if dy > verticalCap {
             return nil
         }
 
         // Desired apex height above the higher of start/target
-        let clearance = min(max(36.0, abs(dx) * 0.16), 115.0)
+        let clearance = min(max(34.0, abs(dx) * 0.14), 105.0)
         let apexY = max(start.y, target.y) + clearance
         let riseHeight = max(apexY - start.y, 24.0)
         let fallHeight = max(apexY - target.y, 12.0)
@@ -35,12 +36,12 @@ public struct PhysicsEngine: Sendable {
         let vy = sqrt(2.0 * g * riseHeight)
         let timeUp = vy / g
         let timeDown = sqrt(2.0 * fallHeight / g)
-        let totalTime = max(timeUp + timeDown, 0.25)
+        let totalTime = max(timeUp + timeDown, 0.24)
 
         let vx = dx / totalTime
 
         // Reject unrealistically fast horizontal launches
-        let maxHorizontalSpeed = species.walkSpeed * 6.8
+        let maxHorizontalSpeed = max(species.walkSpeed * 8.5, 560.0)
         if abs(vx) > maxHorizontalSpeed {
             return nil
         }
@@ -56,7 +57,7 @@ public struct PhysicsEngine: Sendable {
         nextY: Double,
         surfaces: [Surface],
         ignoredSurfaceID: String? = nil,
-        footHalfWidth: Double = 10.0
+        footHalfWidth: Double = 12.0
     ) -> Surface? {
         guard nextY <= previousY else { return nil }
 
@@ -65,7 +66,7 @@ public struct PhysicsEngine: Sendable {
 
         for surface in surfaces {
             if surface.id == ignoredSurfaceID { continue }
-            guard surface.width >= 20 else { continue }
+            guard surface.width >= 16 else { continue }
 
             let withinX = (x + footHalfWidth) >= surface.leftX && (x - footHalfWidth) <= surface.rightX
             guard withinX else { continue }

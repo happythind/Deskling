@@ -162,15 +162,33 @@ struct MenuBarPopoverView: View {
                 .controlSize(.small)
             }
 
-            // Accessibility Button-Sensing Callout
-            if !appState.accessibilityGranted {
+            // Live Sensing Status & Debug Outlines Toggle
+            if appState.accessibilityGranted {
+                HStack(spacing: 8) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Sensing \(appState.sensedElementCount) icons, bars & letters")
+                            .font(.caption.weight(.semibold))
+                        Text("Drop a buddy on any icon, bar, or text!")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Toggle("Boxes", isOn: $appState.settings.showSensedBoxesDebug)
+                        .toggleStyle(.checkbox)
+                        .font(.caption2)
+                }
+                .padding(8)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Color.green.opacity(0.10)))
+            } else {
                 HStack(spacing: 8) {
                     Image(systemName: "sparkles.rectangle.stack")
                         .foregroundStyle(.orange)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("Enable Button Sensing")
+                        Text("Enable Icon, Bar & Text Sensing")
                             .font(.caption.weight(.semibold))
-                        Text("Let Desklings sit on buttons & boxes inside apps.")
+                        Text("Grant Accessibility so buddies hop on icons & hang on text.")
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                     }
@@ -178,11 +196,12 @@ struct MenuBarPopoverView: View {
                     Button("Allow") {
                         appState.requestAccessibility()
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.borderedProminent)
+                    .tint(.orange)
                     .controlSize(.mini)
                 }
                 .padding(8)
-                .background(RoundedRectangle(cornerRadius: 8).fill(Color.orange.opacity(0.10)))
+                .background(RoundedRectangle(cornerRadius: 8).fill(Color.orange.opacity(0.12)))
             }
 
             Divider()

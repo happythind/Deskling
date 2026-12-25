@@ -46,22 +46,26 @@ public struct Rect2D: Equatable, Codable, Sendable {
     }
 }
 
-/// Kind of screen surface a Deskling can stand on, climb, sit on, or jump between.
+/// Shape-aware category of a live macOS desktop surface so Desklings interact differently
+/// with buttons, wide bars, logos/icons, text/letters, windows, and the Dock!
 /// Coordinate space inside DesklingCore is **AppKit screen space** (origin at bottom-left, +Y pointing UP).
 public enum SurfaceKind: String, Codable, Sendable {
     case screenFloor
     case dock
     case windowTop
-    case uiBox      // Accessibility-sensed button, search bar, card, or toolbar box
+    case uiBox       // Buttons, switches, pills — Desklings bounce & sit on them!
+    case bar         // Search bars, toolbars, wide nav bars — Desklings slide/skate across them!
+    case iconOrLogo  // Desktop icons, app/web logos, thumbnails — Desklings perch & hug them!
+    case textLine    // Headings, words, links — Desklings grab & hang/swing from the letters!
 }
 
-/// A climbable / walkable platform derived from live macOS windows, UI controls, or screen edges.
+/// A climbable / walkable / hangable platform derived from live macOS windows, icons, bars, logos, and text.
 public struct Surface: Identifiable, Equatable, Sendable {
     public let id: String
     public let kind: SurfaceKind
-    /// Full bounding box of the window or UI box in AppKit coordinates (+Y up).
+    /// Full bounding box of the window or UI element in AppKit coordinates (+Y up).
     public let frame: Rect2D
-    /// Human-readable label (e.g., "Safari", "Submit Button", "Dock").
+    /// Human-readable label (e.g., "Safari", "Submit Button", "Logo", "Heading").
     public let label: String
     /// Window identifier if backed by a macOS window.
     public let windowID: Int?
@@ -86,10 +90,21 @@ public struct Surface: Identifiable, Equatable, Sendable {
 
     /// Y coordinate of the walkable top ledge (+Y points up).
     public var topY: Double { frame.maxY }
+    /// Y coordinate of the underside edge (used when Desklings grab & hang from letters or bars!).
+    public var bottomY: Double { frame.minY }
     public var leftX: Double { frame.minX }
     public var rightX: Double { frame.maxX }
     public var midX: Double { frame.midX }
     public var width: Double { frame.width }
+    public var height: Double { frame.height }
+
+    /// Whether a Deskling can playfully grab & hang underneath this surface (text lines, bars, windows).
+    public var isHangable: Bool {
+        switch kind {
+        case .textLine, .bar, .windowTop: return width >= 36 && bottomY > 70
+        default: return false
+        }
+    }
 
     /// Converts a macOS Quartz/CGWindowList rectangle (origin top-left, +Y down) into AppKit space (+Y up).
     public static func convertQuartzToAppKit(
