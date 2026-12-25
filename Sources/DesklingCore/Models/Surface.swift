@@ -88,6 +88,7 @@ public struct Surface: Identifiable, Equatable, Sendable {
     public var topY: Double { frame.maxY }
     public var leftX: Double { frame.minX }
     public var rightX: Double { frame.maxX }
+    public var midX: Double { frame.midX }
     public var width: Double { frame.width }
 
     /// Converts a macOS Quartz/CGWindowList rectangle (origin top-left, +Y down) into AppKit space (+Y up).
