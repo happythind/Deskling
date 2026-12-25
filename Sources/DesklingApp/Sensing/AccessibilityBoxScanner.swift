@@ -124,10 +124,10 @@ final class AccessibilityBoxScanner {
 
     private func friendlyRoleName(_ role: String) -> String {
         switch role {
-        case kAXButtonRole as String:    return "Button"
-        case kAXTextFieldRole as String: return "Search Box"
-        case kAXToolbarRole as String:   return "Toolbar"
-        default:                         return "Box"
+        case kAXButtonRole:    return "Button"
+        case kAXTextFieldRole: return "Search Box"
+        case kAXToolbarRole:   return "Toolbar"
+        default:               return "Box"
         }
     }
 }

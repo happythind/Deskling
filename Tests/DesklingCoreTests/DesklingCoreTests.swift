@@ -59,13 +59,17 @@ final class DesklingCoreTests: XCTestCase {
         let floor = Surface(id: "floor", kind: .screenFloor, frame: Rect2D(x: 0, y: 0, width: 1440, height: 1), label: "Desktop")
         world.updateSurfaces([floor])
 
-        // Let actors settle onto the floor
-        for _ in 0..<240 {
+        // Let parachuting actors finish descending and settle on the floor
+        for _ in 0..<420 {
             world.step(dt: 1.0 / 60.0)
         }
+        // Force idle state on floor so new-window reaction is deterministic regardless of random antics
+        for actor in world.actors {
+            actor.state = .idle
+        }
 
-        // Open a new window
-        let safari = Surface(id: "win-42", kind: .windowTop, frame: Rect2D(x: 400, y: 120, width: 520, height: 120), label: "Safari")
+        // Open a new reachable window
+        let safari = Surface(id: "win-42", kind: .windowTop, frame: Rect2D(x: 420, y: 10, width: 520, height: 110), label: "Safari")
         world.updateSurfaces([floor, safari])
         world.step(dt: 1.0 / 60.0)
 
