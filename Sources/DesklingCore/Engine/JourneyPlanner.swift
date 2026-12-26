@@ -26,6 +26,11 @@ public struct DesklingQuest: Equatable, Sendable {
         case slideOnBar
         case bounceOnButton
         case hugIconLogo
+        // v2.0 Screen Swim, Portal Warp, Cliff Peek & Cursor Chase
+        case swimAcrossScreen
+        case portalWarp
+        case cliffPeek
+        case chaseCursor
     }
 
     public let kind: Kind
@@ -49,8 +54,8 @@ public struct DesklingQuest: Equatable, Sendable {
     }
 }
 
-/// Autonomous decision-maker that actively seeks out buttons, icons, logos, bars, letters, and windows
-/// and treats every UI shape like a playful toy!
+/// Autonomous decision-maker with full English/Punjabi phrasing, cliff-edge awareness,
+/// live cursor/typing reactions, swimming, portals, and shape-aware toy exploration.
 public struct JourneyPlanner: Sendable {
     private let physics = PhysicsEngine()
 
@@ -65,6 +70,8 @@ public struct JourneyPlanner: Sendable {
         context: DesktopContext,
         settings: DesklingSettings
     ) -> DesklingQuest {
+        let lang = settings.language
+
         // 1. Newly opened window or box? Immediately jump over to inspect it!
         if let fresh = newlyOpenedSurface, fresh.id != currentSurface?.id {
             let target = Vec2(x: safeLedgeX(on: fresh), y: fresh.topY)
@@ -72,22 +79,42 @@ public struct JourneyPlanner: Sendable {
                 kind: .inspectNewWindow,
                 targetSurfaceID: fresh.id,
                 targetPoint: target,
-                thoughtText: "Ooh! \(shortLabel(fresh.label)) ✨",
+                thoughtText: DesklingStrings.text(.newWindow(label: shortLabel(fresh.label)), language: lang),
                 duration: 5.0
             )
         }
 
-        // 2. If user is idle for a long time or battery is low, take a cozy nap.
+        // 2. React to live user display activity (fast typing or playful cursor chase!)
+        if settings.reactToCursorAndTyping {
+            if context.isTypingFast && Double.random(in: 0...1) < 0.45 {
+                return DesklingQuest(
+                    kind: .appReaction,
+                    targetSurfaceID: currentSurface?.id,
+                    thoughtText: DesklingStrings.text(.fastTyping, language: lang),
+                    duration: 4.5
+                )
+            }
+            if context.cursorSpeed > 420 && position.distance(to: context.cursorPosition) < 340 && Double.random(in: 0...1) < 0.35 {
+                return DesklingQuest(
+                    kind: .chaseCursor,
+                    targetSurfaceID: currentSurface?.id,
+                    targetPoint: context.cursorPosition,
+                    thoughtText: DesklingStrings.text(.cursorChase, language: lang),
+                    duration: 3.0
+                )
+            }
+        }
+
+        // 3. Long idle or low battery -> cozy nap
         if context.userIdleSeconds > 75 || (context.isBatteryLow && Double.random(in: 0...1) < 0.35) {
             return DesklingQuest(
                 kind: .cozyNap,
                 targetSurfaceID: currentSurface?.id,
-                thoughtText: "Zzz…",
+                thoughtText: DesklingStrings.text(.napTime, language: lang),
                 duration: Double.random(in: 8.0...14.0)
             )
         }
 
-        // Categorize available desktop toys around us
         let otherToys = surfaces.filter {
             $0.id != currentSurface?.id && $0.kind != .screenFloor && $0.width >= 20
         }
@@ -96,70 +123,60 @@ public struct JourneyPlanner: Sendable {
         let bars = otherToys.filter { $0.kind == .bar }
         let iconsAndLogos = otherToys.filter { $0.kind == .iconOrLogo }
         let buttons = otherToys.filter { $0.kind == .uiBox }
-        let lowerBoxes = otherToys.filter { $0.topY < position.y - 24 && $0.topY >= position.y - 520 }
-        let higherBoxes = otherToys.filter { $0.topY > position.y + 20 && $0.topY <= position.y + 400 }
+        let lowerBoxes = otherToys.filter { $0.topY < position.y - 24 && $0.topY >= position.y - 540 }
+        let higherBoxes = otherToys.filter { $0.topY > position.y + 20 && $0.topY <= position.y + 420 }
 
-        // If currently stuck on the Dock or screen floor and there are elevated icons/buttons/bars/windows,
-        // STRONGLY prefer jumping UP onto them so Desklings actively explore the whole desktop!
+        // Strongly encourage hopping UP off the Dock/floor onto windows, buttons, bars & text!
         let onBottom = (currentSurface == nil || currentSurface?.kind == .dock || currentSurface?.kind == .screenFloor)
-        let jumpBoost = onBottom ? 0.72 : settings.energyMode.jumpProbability
+        let jumpBoost = onBottom ? 0.78 : settings.energyMode.jumpProbability
         let roll = Double.random(in: 0...1)
 
-        // 3. Play with shape-specific targets directly (hang from letters, slide on bars, hug logos, bounce buttons!)
         if roll < jumpBoost {
-            // 3a. Hang & swing from letters / headings!
             if !hangableLetters.isEmpty && Double.random(in: 0...1) < 0.32 {
                 if let chosen = pickReachableSurface(from: position, candidates: hangableLetters, species: species) {
                     return DesklingQuest(
                         kind: .hangOnLetters,
                         targetSurfaceID: chosen.id,
                         targetPoint: Vec2(x: safeLedgeX(on: chosen), y: chosen.topY),
-                        thoughtText: "Hanging on letters! 🐒",
+                        thoughtText: DesklingStrings.text(.hangLetters, language: lang),
                         duration: Double.random(in: 4.0...6.2)
                     )
                 }
             }
-
-            // 3b. Slide across a wide search bar / toolbar!
-            if !bars.isEmpty && Double.random(in: 0...1) < 0.35 {
+            if !bars.isEmpty && Double.random(in: 0...1) < 0.36 {
                 if let chosen = pickReachableSurface(from: position, candidates: bars, species: species) {
                     return DesklingQuest(
                         kind: .slideOnBar,
                         targetSurfaceID: chosen.id,
                         targetPoint: Vec2(x: chosen.leftX + min(24, chosen.width * 0.2), y: chosen.topY),
-                        thoughtText: "Bar slide! 🛹",
+                        thoughtText: DesklingStrings.text(.barSlide, language: lang),
                         duration: Double.random(in: 3.4...4.8)
                     )
                 }
             }
-
-            // 3c. Hop onto an icon or logo and hug/perch on it!
             if !iconsAndLogos.isEmpty && Double.random(in: 0...1) < 0.42 {
                 if let chosen = pickReachableSurface(from: position, candidates: iconsAndLogos, species: species) {
                     return DesklingQuest(
                         kind: .hugIconLogo,
                         targetSurfaceID: chosen.id,
                         targetPoint: Vec2(x: chosen.midX, y: chosen.topY),
-                        thoughtText: "Ooh \(shortLabel(chosen.label))! ⭐",
+                        thoughtText: DesklingStrings.text(.hugIcon, language: lang),
                         duration: Double.random(in: 3.8...5.6)
                     )
                 }
             }
-
-            // 3d. Trampoline bounce on a button!
-            if !buttons.isEmpty && Double.random(in: 0...1) < 0.45 {
+            if !buttons.isEmpty && Double.random(in: 0...1) < 0.44 {
                 if let chosen = pickReachableSurface(from: position, candidates: buttons, species: species) {
                     return DesklingQuest(
                         kind: .bounceOnButton,
                         targetSurfaceID: chosen.id,
                         targetPoint: Vec2(x: chosen.midX, y: chosen.topY),
-                        thoughtText: "Boing on \(shortLabel(chosen.label))! 🟢",
+                        thoughtText: DesklingStrings.text(.buttonBounce, language: lang),
                         duration: Double.random(in: 3.6...5.2)
                     )
                 }
             }
 
-            // 3e. Jump from higher box down to lower box OR up to any reachable UI element/window!
             let pool: [Surface] = !uiTargets.isEmpty ? uiTargets : (onBottom ? higherBoxes : (lowerBoxes.isEmpty ? higherBoxes : lowerBoxes))
             if let chosen = pickReachableSurface(from: position, candidates: pool, species: species) {
                 let goingDown = chosen.topY < position.y - 16
@@ -167,100 +184,103 @@ public struct JourneyPlanner: Sendable {
                     kind: goingDown ? .leapToLowerSurface : .leapToHigherSurface,
                     targetSurfaceID: chosen.id,
                     targetPoint: Vec2(x: safeLedgeX(on: chosen), y: chosen.topY),
-                    thoughtText: goingDown ? "Wheee! Jumping down" : "Hopping to \(shortLabel(chosen.label))!",
+                    thoughtText: goingDown
+                        ? DesklingStrings.text(.jumpingDown, language: lang)
+                        : DesklingStrings.text(.hoppingUp(label: shortLabel(chosen.label)), language: lang),
                     duration: 3.5
                 )
             }
         }
 
-        // 4. Shape-aware immediate play on the CURRENT surface!
+        // Shape-aware immediate play on CURRENT surface
         if let surf = currentSurface {
             if surf.kind == .textLine && surf.isHangable && Double.random(in: 0...1) < 0.45 {
-                return DesklingQuest(
-                    kind: .hangOnLetters,
-                    targetSurfaceID: surf.id,
-                    thoughtText: "Swinging on words! 🐒",
-                    duration: Double.random(in: 4.0...6.0)
-                )
+                return DesklingQuest(kind: .hangOnLetters, targetSurfaceID: surf.id, thoughtText: DesklingStrings.text(.hangLetters, language: lang), duration: Double.random(in: 4.0...5.8))
             }
-            if surf.kind == .bar && surf.width >= 120 && Double.random(in: 0...1) < 0.45 {
+            if surf.kind == .bar && surf.width >= 110 && Double.random(in: 0...1) < 0.45 {
                 let destX = position.x < surf.midX ? (surf.rightX - 18) : (surf.leftX + 18)
-                return DesklingQuest(
-                    kind: .slideOnBar,
-                    targetSurfaceID: surf.id,
-                    targetPoint: Vec2(x: destX, y: surf.topY),
-                    thoughtText: "Bar surf! 🛹",
-                    duration: 3.2
-                )
+                return DesklingQuest(kind: .slideOnBar, targetSurfaceID: surf.id, targetPoint: Vec2(x: destX, y: surf.topY), thoughtText: DesklingStrings.text(.barSlide, language: lang), duration: 3.2)
             }
-            if surf.kind == .uiBox && Double.random(in: 0...1) < 0.40 {
-                return DesklingQuest(
-                    kind: .bounceOnButton,
-                    targetSurfaceID: surf.id,
-                    thoughtText: "Button trampoline! 🟢",
-                    duration: Double.random(in: 3.2...4.8)
-                )
+            if surf.kind == .uiBox && Double.random(in: 0...1) < 0.42 {
+                return DesklingQuest(kind: .bounceOnButton, targetSurfaceID: surf.id, thoughtText: DesklingStrings.text(.buttonBounce, language: lang), duration: Double.random(in: 3.2...4.8))
             }
             if surf.kind == .iconOrLogo && Double.random(in: 0...1) < 0.45 {
-                return DesklingQuest(
-                    kind: .hugIconLogo,
-                    targetSurfaceID: surf.id,
-                    thoughtText: "My shiny icon! ⭐",
-                    duration: Double.random(in: 3.8...5.5)
-                )
+                return DesklingQuest(kind: .hugIconLogo, targetSurfaceID: surf.id, thoughtText: DesklingStrings.text(.hugIcon, language: lang), duration: Double.random(in: 3.8...5.5))
             }
         }
 
-        // 5. Creative & Hilarious Antics Rotation!
+        // Creative & Hilarious Antics Rotation (with Swimming, Portals, Cliff Peek, Deep Fishing, Chai, Disco, Art, Push-ups!)
         let funRoll = Double.random(in: 0...1)
 
-        if funRoll < 0.14 {
-            return DesklingQuest(kind: .chaiBreak, targetSurfaceID: currentSurface?.id, thoughtText: "Chai time! ☕", duration: Double.random(in: 4.5...6.2))
+        if settings.storiesEnabled && funRoll < 0.10 {
+            return DesklingQuest(kind: .swimAcrossScreen, thoughtText: DesklingStrings.text(.swimStart, language: lang), duration: 5.5)
         }
-        if funRoll < 0.27 {
-            return DesklingQuest(kind: .discoParty, targetSurfaceID: currentSurface?.id, thoughtText: "Balle balle! 🪩", duration: Double.random(in: 4.8...6.8))
+        if settings.storiesEnabled && funRoll < 0.19 && otherToys.count >= 1 {
+            return DesklingQuest(kind: .portalWarp, thoughtText: DesklingStrings.text(.portalDive, language: lang), duration: 2.2)
         }
-        if let surf = currentSurface, surf.kind != .screenFloor, surf.width >= 56, funRoll < 0.40 {
-            let edgeX = Bool.random() ? (surf.rightX - 12) : (surf.leftX + 12)
-            return DesklingQuest(kind: .ledgeFishing, targetSurfaceID: surf.id, targetPoint: Vec2(x: edgeX, y: surf.topY), thoughtText: "Gone fishing! 🎣", duration: Double.random(in: 5.4...7.2))
+        if funRoll < 0.29 {
+            return DesklingQuest(kind: .chaiBreak, targetSurfaceID: currentSurface?.id, thoughtText: DesklingStrings.text(.chaiTime, language: lang), duration: Double.random(in: 4.5...6.2))
         }
-        if funRoll < 0.52 {
-            let label = currentSurface.map { shortLabel($0.label) } ?? "pixels"
-            return DesklingQuest(kind: .detectiveScan, targetSurfaceID: currentSurface?.id, thoughtText: "Inspecting \(label) 🔍", duration: Double.random(in: 4.0...5.8))
+        if funRoll < 0.39 {
+            return DesklingQuest(kind: .discoParty, targetSurfaceID: currentSurface?.id, thoughtText: DesklingStrings.text(.discoParty, language: lang), duration: Double.random(in: 4.8...6.6))
         }
-        if funRoll < 0.62 {
-            return DesklingQuest(kind: .miniWorkout, targetSurfaceID: currentSurface?.id, thoughtText: "1… 2… 3… 💪", duration: Double.random(in: 4.2...5.8))
-        }
-        if funRoll < 0.72 {
-            return DesklingQuest(kind: .paintDoodle, targetSurfaceID: currentSurface?.id, thoughtText: "Masterpiece! 🎨", duration: Double.random(in: 4.4...6.0))
-        }
-        if funRoll < 0.82 {
-            return DesklingQuest(kind: .snackBreak, targetSurfaceID: currentSurface?.id, thoughtText: "Nom \(species.favoriteSnackName) 🍽️", duration: Double.random(in: 4.4...6.4))
-        }
-        if settings.bathroomAnticsEnabled, let surf = currentSurface, surf.kind != .screenFloor, surf.width >= 44, funRoll < 0.89 {
-            let edgeX = Bool.random() ? (surf.rightX - 10) : (surf.leftX + 10)
-            return DesklingQuest(kind: .sneakyBathroom, targetSurfaceID: surf.id, targetPoint: Vec2(x: edgeX, y: surf.topY), thoughtText: "Don't look! 🫣", duration: Double.random(in: 3.4...4.6))
-        }
-        if settings.appReactionsEnabled && context.activeAppCategory != .general && funRoll < 0.94 {
-            let thought: String
-            switch context.activeAppCategory {
-            case .coding:  thought = "Fixing bugs! 💻"
-            case .music:   thought = "Vibing~ 🎵"
-            case .video:   thought = "Popcorn time 🍿"
-            case .writing: thought = "Nice notes ✍️"
-            case .browser: thought = "Exploring! 🌐"
-            case .general: thought = "Chilling ✨"
+        if let surf = currentSurface, surf.kind != .screenFloor, surf.width >= 54, surf.topY > 110, funRoll < 0.52 {
+            // Pick the TRUE open cliff edge with deeper drop space!
+            let leftDepth = dropDepth(atX: surf.leftX - 18, fromY: surf.topY, surfaces: surfaces)
+            let rightDepth = dropDepth(atX: surf.rightX + 18, fromY: surf.topY, surfaces: surfaces)
+            let useRight = rightDepth >= leftDepth
+            let edgeX = useRight ? (surf.rightX - 10) : (surf.leftX + 10)
+            if Double.random(in: 0...1) < 0.72 {
+                return DesklingQuest(kind: .ledgeFishing, targetSurfaceID: surf.id, targetPoint: Vec2(x: edgeX, y: surf.topY), thoughtText: DesklingStrings.text(.fishingHeading, language: lang), duration: Double.random(in: 6.0...8.2))
+            } else {
+                return DesklingQuest(kind: .cliffPeek, targetSurfaceID: surf.id, targetPoint: Vec2(x: edgeX, y: surf.topY), thoughtText: DesklingStrings.text(.cliffPeek, language: lang), duration: 3.4)
             }
-            return DesklingQuest(kind: .appReaction, targetSurfaceID: currentSurface?.id, thoughtText: thought, duration: Double.random(in: 4.6...6.8))
         }
-        if species.canBellySlide, let surf = currentSurface, surf.width >= 180 {
+        if funRoll < 0.61 {
+            let label = currentSurface.map { shortLabel($0.label) } ?? "pixels"
+            return DesklingQuest(kind: .detectiveScan, targetSurfaceID: currentSurface?.id, thoughtText: DesklingStrings.text(.detectiveScan(label: label), language: lang), duration: Double.random(in: 4.0...5.6))
+        }
+        if funRoll < 0.69 {
+            return DesklingQuest(kind: .miniWorkout, targetSurfaceID: currentSurface?.id, thoughtText: DesklingStrings.text(.pushups, language: lang), duration: Double.random(in: 4.2...5.8))
+        }
+        if funRoll < 0.77 {
+            return DesklingQuest(kind: .paintDoodle, targetSurfaceID: currentSurface?.id, thoughtText: DesklingStrings.text(.paintingArt, language: lang), duration: Double.random(in: 4.4...6.0))
+        }
+        if funRoll < 0.85 {
+            return DesklingQuest(kind: .snackBreak, targetSurfaceID: currentSurface?.id, thoughtText: DesklingStrings.text(.snackBreak(snack: species.favoriteSnackName), language: lang), duration: Double.random(in: 4.4...6.4))
+        }
+        if settings.bathroomAnticsEnabled, let surf = currentSurface, surf.kind != .screenFloor, surf.width >= 44, funRoll < 0.91 {
+            let edgeX = Bool.random() ? (surf.rightX - 10) : (surf.leftX + 10)
+            return DesklingQuest(kind: .sneakyBathroom, targetSurfaceID: surf.id, targetPoint: Vec2(x: edgeX, y: surf.topY), thoughtText: DesklingStrings.text(.bathroomSneak, language: lang), duration: Double.random(in: 3.4...4.6))
+        }
+        if settings.appReactionsEnabled && context.activeAppCategory != .general && funRoll < 0.96 {
+            let key: DesklingStrings.Key
+            switch context.activeAppCategory {
+            case .coding:  key = .appCoding
+            case .music:   key = .appMusic
+            case .video:   key = .appVideo
+            case .writing: key = .appWriting
+            case .browser: key = .appBrowser
+            case .general: key = .strolling
+            }
+            return DesklingQuest(kind: .appReaction, targetSurfaceID: currentSurface?.id, thoughtText: DesklingStrings.text(key, language: lang), duration: Double.random(in: 4.6...6.8))
+        }
+        if species.canBellySlide, let surf = currentSurface, surf.width >= 175 {
             let targetX = position.x < surf.midX ? (surf.rightX - 24) : (surf.leftX + 24)
-            return DesklingQuest(kind: .bellySlideRun, targetSurfaceID: surf.id, targetPoint: Vec2(x: targetX, y: surf.topY), thoughtText: "Weee slide! 🧊", duration: 3.2)
+            return DesklingQuest(kind: .bellySlideRun, targetSurfaceID: surf.id, targetPoint: Vec2(x: targetX, y: surf.topY), thoughtText: DesklingStrings.text(.barSlide, language: lang), duration: 3.2)
         }
         if let surf = currentSurface {
-            return DesklingQuest(kind: .patrolSurface, targetSurfaceID: surf.id, targetPoint: Vec2(x: safeLedgeX(on: surf), y: surf.topY), thoughtText: "Strolling~", duration: Double.random(in: 2.8...4.6))
+            return DesklingQuest(kind: .patrolSurface, targetSurfaceID: surf.id, targetPoint: Vec2(x: safeLedgeX(on: surf), y: surf.topY), thoughtText: DesklingStrings.text(.strolling, language: lang), duration: Double.random(in: 2.8...4.6))
         }
-        return DesklingQuest(kind: .cozyNap, thoughtText: "Quick nap~ 💤", duration: 5.0)
+        return DesklingQuest(kind: .cozyNap, thoughtText: DesklingStrings.text(.napTime, language: lang), duration: 5.0)
+    }
+
+    /// Computes how much open vertical drop exists just outside an edge (so Desklings know where the real cliff/water is!).
+    public func dropDepth(atX x: Double, fromY y: Double, surfaces: [Surface]) -> Double {
+        if let below = physics.surfaceDirectlyBelow(x: x, y: y, surfaces: surfaces) {
+            return max(40.0, y - below.topY)
+        }
+        return max(80.0, y)
     }
 
     private func pickReachableSurface(

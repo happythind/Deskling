@@ -102,4 +102,35 @@ final class DesklingCoreTests: XCTestCase {
         actor.endDrag(snappedSurface: letters, characterSize: 48)
         XCTAssertEqual(actor.state, .hangingFromEdge)
     }
+
+    func testAllNineSpeciesAndBilingualLocalization() {
+        XCTAssertEqual(CharacterSpecies.allCases.count, 9)
+        XCTAssertNotEqual(
+            DesklingStrings.text(.parachuteRevenge, language: .english),
+            DesklingStrings.text(.parachuteRevenge, language: .punjabi)
+        )
+        XCTAssertFalse(DesklingStrings.randomConversation(language: .punjabi).first.isEmpty)
+    }
+
+    func testStoryDirectorParachutePopAndWrestling() {
+        var settings = DesklingSettings.defaultSettings
+        settings.activeRoster = [.bloop, .koko]
+        settings.language = .punjabi
+        let world = DesklingWorld(worldBounds: Rect2D(x: 0, y: 0, width: 1440, height: 900), settings: settings)
+        let floor = Surface(id: "floor", kind: .screenFloor, frame: Rect2D(x: 0, y: 0, width: 1440, height: 1), label: "Desktop")
+        world.updateSurfaces([floor])
+
+        world.triggerStory(.parachutePopRevenge)
+        XCTAssertTrue(world.storyDirector.isBusy)
+
+        // Advance past parachute pop (2.2s) -> should fire pellets & pop the parachute!
+        for _ in 0..<150 {
+            world.step(dt: 1.0 / 60.0)
+        }
+        XCTAssertTrue(world.actors.contains { $0.state == .plummeting || $0.state == .tripped || $0.state == .wrestling })
+
+        // Trigger portal warp -> emits active portal
+        world.portalWarpAll()
+        XCTAssertFalse(world.portals.isEmpty)
+    }
 }

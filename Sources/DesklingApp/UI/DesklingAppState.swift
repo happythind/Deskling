@@ -43,11 +43,10 @@ final class DesklingAppState: ObservableObject {
     func toggleSpeciesInRoster(_ species: CharacterSpecies) {
         var roster = settings.activeRoster
         if let idx = roster.firstIndex(of: species) {
-            // Keep at least 1 buddy active
             if roster.count > 1 {
                 roster.remove(at: idx)
             }
-        } else if roster.count < 4 {
+        } else if roster.count < 6 {
             roster.append(species)
         }
         settings.activeRoster = roster

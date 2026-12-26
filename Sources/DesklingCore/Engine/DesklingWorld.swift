@@ -1,10 +1,13 @@
 import Foundation
 
-/// Top-level simulation world managing 1–4 Desklings, shared particles, newly opened windows, and sound cues.
+/// Top-level simulation world managing 1–6 Desklings, shared particles, glowing portals,
+/// live stories (Parachute-Pop Revenge, Wrestling, Swimming, Portals, Conversations), and sound cues.
 public final class DesklingWorld {
     public private(set) var actors: [DesklingActor] = []
     public private(set) var particles: [Particle] = []
+    public private(set) var portals: [ActivePortal] = []
     public private(set) var surfaces: [Surface] = []
+    public let storyDirector = StoryDirector()
     public var worldBounds: Rect2D
     public var settings: DesklingSettings
     public var context: DesktopContext = DesktopContext()
@@ -22,12 +25,11 @@ public final class DesklingWorld {
         syncRoster(to: settings.activeRoster)
     }
 
-    /// Synchronizes live Deskling actors to match the user's selected character roster (1–4 characters).
+    /// Synchronizes live Deskling actors to match the user's selected character roster (1–6 characters).
     public func syncRoster(to roster: [CharacterSpecies]) {
-        let clamped = roster.isEmpty ? [.bloop] : Array(roster.prefix(4))
+        let clamped = roster.isEmpty ? [.bloop] : Array(roster.prefix(6))
         settings.activeRoster = clamped
 
-        // Keep existing actors whose species remain in the roster; spawn new ones for additions.
         var remaining = clamped
         var kept: [DesklingActor] = []
 
@@ -39,18 +41,18 @@ public final class DesklingWorld {
         }
 
         for (offset, species) in remaining.enumerated() {
-            let spawnX = worldBounds.midX + Double(offset - remaining.count / 2) * 84.0
-            let spawnY = min(worldBounds.maxY - 120, worldBounds.midY + 140)
+            let spawnX = worldBounds.midX + Double(offset - remaining.count / 2) * 86.0
+            let spawnY = min(worldBounds.maxY - 120, worldBounds.midY + 150)
             let actor = DesklingActor(species: species, startPosition: Vec2(x: spawnX, y: spawnY))
             actor.state = .parachuting
-            actor.showThought("Hi! I'm \(species.displayName)! ✨", for: 3.0)
+            actor.showThought(DesklingStrings.text(.greeting(name: species.displayName), language: settings.language), for: 3.0)
             kept.append(actor)
         }
 
         actors = kept
     }
 
-    /// Updates detected desktop surfaces (windows, UI boxes, dock, floor) and detects newly opened windows.
+    /// Updates detected desktop surfaces (windows, UI boxes, bars, icons, letters, dock, floor) and detects newly opened windows.
     public func updateSurfaces(_ newSurfaces: [Surface]) {
         surfaces = newSurfaces
         let currentIDs = Set(newSurfaces.map(\.id))
@@ -77,16 +79,24 @@ public final class DesklingWorld {
         pendingNewSurface = nil
 
         let emitParticle: (Particle) -> Void = { [weak self] particle in
-            guard let self else { return }
-            if self.particles.count < 140 {
-                self.particles.append(particle)
-            }
+            self?.spawnParticle(particle)
         }
+        let emitPortal: (ActivePortal) -> Void = { [weak self] portal in
+            self?.spawnPortal(portal)
+        }
+        let emitSound = makeSoundEmitter()
 
-        let emitSound: (SoundCue) -> Void = { [weak self] cue in
-            guard let self, self.settings.soundEnabled else { return }
-            self.onSoundCue?(cue)
-        }
+        // Step active multi-buddy stories (Parachute Pop Revenge, Wrestling, Conversations)
+        storyDirector.step(
+            dt: clampedDt,
+            actors: actors,
+            worldBounds: worldBounds,
+            surfaces: surfaces,
+            settings: settings,
+            emitParticle: emitParticle,
+            emitPortal: emitPortal,
+            emitSound: emitSound
+        )
 
         for actor in actors {
             actor.step(
@@ -96,31 +106,36 @@ public final class DesklingWorld {
                 newlyOpenedSurface: freshSurface,
                 context: context,
                 settings: settings,
+                storyActive: storyDirector.isBusy,
                 emitParticle: emitParticle,
+                emitPortal: emitPortal,
                 emitSound: emitSound
             )
         }
 
-        // Multi-buddy friendly wave OR contagious disco dance party!
+        // Contagious Disco Party OR friendly bilingual conversation when buddies meet!
         buddyGreetCooldown = max(0, buddyGreetCooldown - clampedDt)
-        if actors.count >= 2 && buddyGreetCooldown <= 0 {
+        if actors.count >= 2 && buddyGreetCooldown <= 0 && !storyDirector.isBusy {
             for i in 0..<actors.count {
                 for j in (i + 1)..<actors.count {
                     let a = actors[i]
                     let b = actors[j]
-                    if a.position.distance(to: b.position) < 95
-                        && abs(a.position.y - b.position.y) < 28 {
+                    if a.position.distance(to: b.position) < 95 && abs(a.position.y - b.position.y) < 28 {
                         if a.state == .discoDancing && b.state != .discoDancing {
-                            b.triggerDiscoParty(emitSound: emitSound)
+                            b.triggerDiscoParty(language: settings.language, emitSound: emitSound)
                             buddyGreetCooldown = 8.0
                             break
                         } else if b.state == .discoDancing && a.state != .discoDancing {
-                            a.triggerDiscoParty(emitSound: emitSound)
+                            a.triggerDiscoParty(language: settings.language, emitSound: emitSound)
                             buddyGreetCooldown = 8.0
                             break
-                        } else if a.position.distance(to: b.position) < 62 && abs(a.position.y - b.position.y) < 16 {
-                            a.triggerGreet(otherX: b.position.x, emitSound: emitSound)
-                            b.triggerGreet(otherX: a.position.x, emitSound: emitSound)
+                        } else if a.position.distance(to: b.position) < 75 && abs(a.position.y - b.position.y) < 20 {
+                            if settings.storiesEnabled && Bool.random() {
+                                _ = storyDirector.triggerBuddyConversation(actors: [a, b], language: settings.language, emitSound: emitSound)
+                            } else {
+                                a.triggerGreet(otherX: b.position.x, emitSound: emitSound)
+                                b.triggerGreet(otherX: a.position.x, emitSound: emitSound)
+                            }
                             buddyGreetCooldown = 14.0
                             break
                         }
@@ -129,14 +144,22 @@ public final class DesklingWorld {
             }
         }
 
+        // Advance and cull glowing portals
+        for idx in portals.indices {
+            portals[idx].age += clampedDt
+        }
+        portals.removeAll { $0.isExpired }
+
         // Advance and cull particles
         for idx in particles.indices {
             particles[idx].age += clampedDt
             switch particles[idx].kind {
-            case .crumb, .popcorn, .bathroomMist, .fishSplash, .paintDot:
-                particles[idx].velocity.y -= 300.0 * clampedDt
-            case .heart, .zzz, .musicNote, .sparkle, .steam, .rainbowStar, .dizzyStar:
+            case .crumb, .popcorn, .bathroomMist, .fishSplash, .paintDot, .parachuteScrap:
+                particles[idx].velocity.y -= 290.0 * clampedDt
+            case .heart, .zzz, .musicNote, .sparkle, .steam, .rainbowStar, .dizzyStar, .bubble, .fireSpark:
                 particles[idx].velocity.x += sin(particles[idx].age * 6.0) * 14.0 * clampedDt
+            case .popPellet, .portalRing, .powBurst:
+                break
             case .dustPuff, .sweat:
                 particles[idx].velocity.x *= pow(0.25, clampedDt)
             }
@@ -146,7 +169,6 @@ public final class DesklingWorld {
         particles.removeAll { $0.isExpired }
     }
 
-    /// Returns the topmost actor whose hitbox contains `point` (AppKit coordinates).
     public func actor(at point: Vec2) -> DesklingActor? {
         for actor in actors.reversed() {
             if actor.hitRect(characterSize: settings.characterSize).contains(point) {
@@ -156,21 +178,17 @@ public final class DesklingWorld {
         return nil
     }
 
-    /// Registers an element freshly probed at a drag-drop coordinate so the Deskling stays supported on it!
     public func registerDropSurface(_ surface: Surface) {
         if !surfaces.contains(where: { $0.id == surface.id }) {
             surfaces.append(surface)
         }
     }
 
-    /// Finds the closest non-floor UI surface (icon, button, logo, bar, text, window) near a drag-drop point.
     public func bestDropSurface(near point: Vec2) -> Surface? {
         var best: Surface?
         var bestScore = Double.infinity
-
         for surf in surfaces {
             guard surf.kind != .screenFloor else { continue }
-            // Expand hitbox slightly around top & body so dropping slightly above an icon snaps cleanly!
             let hitExpanded = Rect2D(
                 x: surf.leftX - 18,
                 y: surf.bottomY - 26,
@@ -178,8 +196,6 @@ public final class DesklingWorld {
                 height: surf.height + 64
             )
             guard hitExpanded.contains(point) else { continue }
-
-            // Strongly prefer compact UI elements (icons, buttons, bars, text) over giant background windows
             let areaPenalty = (surf.width * surf.height) / 50_000.0
             let distToTop = abs(point.y - surf.topY) + abs(point.x - surf.midX) * 0.25
             let score = distToTop + areaPenalty
@@ -191,36 +207,81 @@ public final class DesklingWorld {
         return best
     }
 
-    /// Spawns a visual particle into the shared particle pool.
     public func spawnParticle(_ particle: Particle) {
-        if particles.count < 160 {
+        if particles.count < 200 {
             particles.append(particle)
         }
     }
 
-    /// Quick trigger helpers for menu bar & right-click actions.
+    public func spawnPortal(_ portal: ActivePortal) {
+        if portals.count < 8 {
+            portals.append(portal)
+        }
+    }
+
+    // MARK: - Studio & Menu Bar Story / Antics Triggers
+
     public func feedAll() {
         let emitSound = makeSoundEmitter()
-        for actor in actors { actor.triggerEatNow(emitSound: emitSound) }
+        for actor in actors { actor.triggerEatNow(language: settings.language, emitSound: emitSound) }
     }
 
     public func partyAll() {
         let emitSound = makeSoundEmitter()
-        for actor in actors { actor.triggerDiscoParty(emitSound: emitSound) }
+        for actor in actors { actor.triggerDiscoParty(language: settings.language, emitSound: emitSound) }
     }
 
     public func chaiAll() {
         let emitSound = makeSoundEmitter()
-        for actor in actors { actor.triggerChaiBreak(emitSound: emitSound) }
+        for actor in actors { actor.triggerChaiBreak(language: settings.language, emitSound: emitSound) }
     }
 
     public func fishAll() {
-        for actor in actors { actor.triggerFishing(surfaces: surfaces) }
+        for actor in actors { actor.triggerFishing(surfaces: surfaces, language: settings.language) }
     }
 
     public func jumpAll() {
         let emitSound = makeSoundEmitter()
-        for actor in actors { actor.triggerPlayfulJump(surfaces: surfaces, emitSound: emitSound) }
+        for actor in actors { actor.triggerPlayfulJump(surfaces: surfaces, language: settings.language, emitSound: emitSound) }
+    }
+
+    public func swimAll() {
+        let emitSound = makeSoundEmitter()
+        for actor in actors { actor.triggerSwimAcross(worldBounds: worldBounds, language: settings.language, emitSound: emitSound) }
+    }
+
+    public func portalWarpAll() {
+        let emitSound = makeSoundEmitter()
+        for actor in actors {
+            actor.triggerPortalWarp(
+                surfaces: surfaces,
+                worldBounds: worldBounds,
+                language: settings.language,
+                emitPortal: { [weak self] p in self?.spawnPortal(p) },
+                emitSound: emitSound
+            )
+        }
+    }
+
+    public func triggerStory(_ story: MiniStoryKind) {
+        let emitSound = makeSoundEmitter()
+        // Auto-add a second buddy briefly if user triggers a 2-buddy story while only 1 is active
+        if (story == .parachutePopRevenge || story == .cuteWrestling || story == .buddyConversation) && actors.count < 2 {
+            let partner: CharacterSpecies = (actors.first?.species == .mochi) ? .bloop : .mochi
+            syncRoster(to: settings.activeRoster + [partner])
+        }
+        switch story {
+        case .parachutePopRevenge:
+            _ = storyDirector.triggerParachutePopRevenge(actors: actors, worldBounds: worldBounds, surfaces: surfaces, language: settings.language, emitSound: emitSound)
+        case .cuteWrestling:
+            _ = storyDirector.triggerCuteWrestling(actors: actors, worldBounds: worldBounds, surfaces: surfaces, language: settings.language, emitSound: emitSound)
+        case .aquariumSwim:
+            swimAll()
+        case .portalWarp:
+            portalWarpAll()
+        case .buddyConversation:
+            _ = storyDirector.triggerBuddyConversation(actors: actors, language: settings.language, emitSound: emitSound)
+        }
     }
 
     private func makeSoundEmitter() -> (SoundCue) -> Void {

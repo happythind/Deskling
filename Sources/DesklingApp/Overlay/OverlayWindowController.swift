@@ -1,11 +1,14 @@
 import AppKit
 import DesklingCore
 
-/// Full-screen transparent floating overlay panel that stays above macOS windows and Spaces
-/// while remaining click-through everywhere except directly over a Deskling character.
+/// Full-screen transparent floating overlay panel stacking:
+/// 1. `SceneKit3DOverlayView` (true hardware-accelerated 3D toy figurines when in 3D mode)
+/// 2. `DesklingCanvasView` (2D characters in 2D mode, plus portals, particles, thought bubbles, debug boxes, and hit-testing!)
 @MainActor
 final class OverlayWindowController {
     let panel: NSPanel
+    let containerView: NSView
+    let scene3DView: SceneKit3DOverlayView
     let canvasView: DesklingCanvasView
     let world: DesklingWorld
 
@@ -17,7 +20,7 @@ final class OverlayWindowController {
 
     var onSensedCountUpdate: ((Int) -> Void)?
 
-    init(world: DesklingWorld, onOpenSettings: @escaping () -> Void) {
+    init(world: DesklingWorld, onOpenStudio: @escaping () -> Void) {
         self.world = world
 
         let screenFrame = NSScreen.main?.frame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
@@ -41,11 +44,23 @@ final class OverlayWindowController {
         panel.ignoresMouseEvents = true
         panel.hidesOnDeactivate = false
 
-        self.canvasView = DesklingCanvasView(frame: NSRect(origin: .zero, size: screenFrame.size), world: world)
-        self.canvasView.onOpenSettings = onOpenSettings
-        panel.contentView = canvasView
+        let localBounds = NSRect(origin: .zero, size: screenFrame.size)
+        self.containerView = NSView(frame: localBounds)
+        self.containerView.wantsLayer = true
+        self.containerView.layer?.backgroundColor = NSColor.clear.cgColor
 
-        // Live drop-probe: temporarily make panel click-through so AX probes the exact icon/button/logo/text underneath!
+        self.scene3DView = SceneKit3DOverlayView(frame: localBounds, options: nil)
+        self.scene3DView.autoresizingMask = [.width, .height]
+        self.scene3DView.isHidden = (world.settings.renderDimension != .threeD)
+
+        self.canvasView = DesklingCanvasView(frame: localBounds, world: world)
+        self.canvasView.autoresizingMask = [.width, .height]
+        self.canvasView.onOpenStudio = onOpenStudio
+
+        containerView.addSubview(scene3DView)
+        containerView.addSubview(canvasView)
+        panel.contentView = containerView
+
         self.canvasView.onDropProbe = { [weak self] localPoint in
             guard let self else { return nil }
             let frame = self.panel.frame
@@ -99,7 +114,6 @@ final class OverlayWindowController {
             }
         }
 
-        // Poll live windows, Desktop icons, bars, logos & text ~2x per second
         scanTimer?.invalidate()
         scanTimer = Timer.scheduledTimer(withTimeInterval: 0.50, repeats: true) { [weak self] _ in
             Task { @MainActor in
@@ -117,14 +131,13 @@ final class OverlayWindowController {
     func realignToMainScreen() {
         guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
         let frame = screen.frame
+        let localBounds = NSRect(origin: .zero, size: frame.size)
         panel.setFrame(frame, display: true)
-        canvasView.frame = NSRect(origin: .zero, size: frame.size)
-        world.worldBounds = Rect2D(
-            x: 0,
-            y: 0,
-            width: Double(frame.width),
-            height: Double(frame.height)
-        )
+        containerView.frame = localBounds
+        scene3DView.frame = localBounds
+        canvasView.frame = localBounds
+        scene3DView.syncCameraToBounds()
+        world.worldBounds = Rect2D(x: 0, y: 0, width: Double(frame.width), height: Double(frame.height))
     }
 
     private func refreshDesktopSurfaces() {
@@ -134,7 +147,6 @@ final class OverlayWindowController {
         if world.settings.buttonSensingEnabled {
             detected.append(contentsOf: axScanner.scanInteractiveSurfaces(screenFrame: frame))
         }
-        // Shift into overlay-local view coordinates (supports secondary displays with non-zero origins)
         let originX = Double(frame.minX)
         let originY = Double(frame.minY)
         let localized = detected.map { surf in
@@ -167,10 +179,10 @@ final class OverlayWindowController {
         updateDynamicHitTestingAndPetting()
 
         world.step(dt: dt)
+        scene3DView.sync(world: world)
         canvasView.needsDisplay = true
     }
 
-    /// Keeps the overlay completely click-through unless the mouse is directly hovering or dragging a Deskling.
     private func updateDynamicHitTestingAndPetting() {
         guard !world.settings.isPaused else {
             panel.ignoresMouseEvents = true
@@ -183,8 +195,7 @@ final class OverlayWindowController {
             y: Double(mouseScreen.y - panel.frame.minY)
         )
 
-        let anyDragged = world.actors.contains(where: \.isBeingDragged)
-        if anyDragged {
+        if world.actors.contains(where: \.isBeingDragged) {
             panel.ignoresMouseEvents = false
             return
         }
@@ -193,9 +204,8 @@ final class OverlayWindowController {
             panel.ignoresMouseEvents = false
             hovered.registerHoverPet(
                 cursor: localPoint,
-                emitParticle: { [weak self] particle in
-                    self?.world.spawnParticle(particle)
-                },
+                language: world.settings.language,
+                emitParticle: { [weak self] particle in self?.world.spawnParticle(particle) },
                 emitSound: { [weak self] cue in
                     guard let self, self.world.settings.soundEnabled else { return }
                     self.world.onSoundCue?(cue)
@@ -203,9 +213,7 @@ final class OverlayWindowController {
             )
         } else {
             panel.ignoresMouseEvents = true
-            for actor in world.actors {
-                actor.clearHoverPet()
-            }
+            for actor in world.actors { actor.clearHoverPet() }
         }
     }
 }

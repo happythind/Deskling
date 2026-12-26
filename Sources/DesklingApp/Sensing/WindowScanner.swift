@@ -135,7 +135,10 @@ final class WindowScanner {
         return results
     }
 
-    /// Captures live desktop context (frontmost app category, user idle seconds, cursor, low battery).
+    private var lastCursorPoint: Vec2?
+    private var lastCursorTimestamp: TimeInterval = 0
+
+    /// Captures live desktop context (frontmost app, cursor velocity, fast typing, idle seconds, battery).
     func scanDesktopContext() -> DesktopContext {
         let frontApp = NSWorkspace.shared.frontmostApplication
         let appName = frontApp?.localizedName ?? "Desktop"
@@ -146,11 +149,22 @@ final class WindowScanner {
         let idle = min(mouseIdle, keyIdle)
 
         let mouseLoc = NSEvent.mouseLocation
+        let curPt = Vec2(x: Double(mouseLoc.x), y: Double(mouseLoc.y))
+        let now = ProcessInfo.processInfo.systemUptime
+        var speed = 0.0
+        if let prev = lastCursorPoint, now > lastCursorTimestamp {
+            speed = prev.distance(to: curPt) / max(0.05, now - lastCursorTimestamp)
+        }
+        lastCursorPoint = curPt
+        lastCursorTimestamp = now
+
         return DesktopContext(
             activeAppName: appName,
             activeAppCategory: category,
             userIdleSeconds: idle,
-            cursorPosition: Vec2(x: Double(mouseLoc.x), y: Double(mouseLoc.y)),
+            cursorPosition: curPt,
+            cursorSpeed: speed,
+            isTypingFast: keyIdle < 0.75,
             isBatteryLow: checkLowBattery()
         )
     }

@@ -1,90 +1,86 @@
-# Deskling ✨
+# Deskling v2.0 ✨
 
-**Tiny, screen-aware 2D desktop companions for macOS.**
+**Screen-aware 2D & 3D desktop companions for macOS AND Windows — in English & ਪੰਜਾਬੀ (Punjabi)!**
 
-Deskling brings adorable, ultra-lightweight little characters onto your live Mac desktop. Instead of staying stuck in a corner, they **sense your open windows, Dock, and UI buttons/boxes** — climbing ledges, leaping from high windows down to lower boxes with a mini-parachute, stopping for lunch with falling crumbs, sneaking to window edges for cheeky antics, reacting to the app you're using, and starting mini-journeys whenever you open something new!
-
----
-
-## Features (v1.0 — 2D Edition)
-
-- **5 Unique Selectable Characters (Multi-Buddy up to 4 at once!):**
-  - ✨ **Bloop** *(Original Mascot)* — Glowing mochi-cloud sprite with a bobbing golden sprout.
-  - 🐧 **Pebble** — Belly-sliding penguin in a cozy red scarf.
-  - 🐱 **Mochi** — Ledge-climbing ginger cat with a swishing tail.
-  - 🐦 **Pip** — Fluttering sky-blue bird that glides gently between high and low windows.
-  - 🐭 **Nibbles** — Speedy little cheese-loving mouse.
-- **True Screen & UI Awareness:**
-  - Automatically walks on every visible macOS window (`CGWindowListCopyWindowInfo`) and the Dock.
-  - Optional macOS Accessibility support (`AXUIElement`) lets Desklings discover and hop onto **buttons, search bars, and boxes** inside your active app.
-- **Autonomous Mini-Journeys & Hilarious Creative Antics:**
-  - Reacts immediately when you open a new window.
-  - Ballistic jump physics to leap from taller boxes down to lower boxes (with automatic mini-parachute on high drops!).
-  - Eating snacks/roti on ledges with falling crumbs.
-  - **☕ Chai Break:** Sips steaming masala chai for a temporary speed boost!
-  - **🪩 Disco / Bhangra Party:** Drops a shimmering overhead disco ball and dances — nearby buddies join in!
-  - **🎣 Ledge Fishing:** Casts a tiny bamboo rod off a window edge and reels up a golden fish!
-  - **🔍 Detective Mode:** Inspects buttons & boxes with a magnifying glass.
-  - **🎨 Ledge Painter:** Puts on a red beret and paints colorful sparkles.
-  - **💪 Mini Push-ups & 💫 Comic Trips:** Tiny ledge workouts with sweat drops and occasional funny stumbles.
-  - Cheeky edge bathroom gag with privacy cloud *(toggleable in Preferences)*.
-  - App-aware props: tiny glasses + laptop while coding, headphones while playing music, popcorn bucket while watching videos.
-  - Interactive: hover gently to pet (❤️), click & drag to pick up and toss, right-click for instant actions.
-- **Built-In Procedural Sound Synth (`AVAudioEngine`):**
-  - Soft, non-intrusive footsteps, boing jumps, munches, chai sips, disco chirps, fish splashes, and more — toggle On/Off + volume slider anytime from the Menu Bar.
-- **Zero Bloat, Native Swift:**
-  - Pure Swift 5.9 + AppKit + CoreGraphics + SwiftUI + AVAudioEngine.
-  - Zero third-party dependencies, < 5 MB universal binary, minimal battery/CPU usage.
-  - Quick Pause/Hide shortcut (`⌘⇧D`) for meetings & screen sharing.
+Deskling brings adorable, ultra-lightweight desktop buddies onto your live macOS or Windows screen. They **sense every open window, button, search bar, Desktop icon, and line of text** — climbing ledges, hanging from letters, surfing bars on mini-skateboards, casting deep fishing lines off cliff edges, swimming across your display, diving through glowing magic portals, chatting with each other, and launching hilarious cartoon mini-stories!
 
 ---
 
-## Install or Build on macOS (macOS 13 Ventura or newer)
+## What's New in v2.0.0
 
-### Fastest Way: 1-Command Direct Install into `/Applications`
-```bash
-cd Deskling
-chmod +x scripts/install.sh
-./scripts/install.sh
-```
-That automatically compiles `Deskling.app`, copies it to `/Applications/Deskling.app`, and launches it right away!
+- **9 Unique Characters (Pick up to 6 active buddies at once!):**
+  - ✨ **Bloop** *(Original Mochi-Sprite)*
+  - 🐧 **Pebble** *(Belly-Slide Penguin)*
+  - 🐱 **Mochi** *(Ledge-Climbing Ginger Cat)*
+  - 🐦 **Pip** *(Flutter Songbird)*
+  - 🐭 **Nibbles** *(Speedy Cheese Mouse)*
+  - 🦊 **Koko** *(NEW — Ninja Red Panda)*
+  - 🐉 **Zuzu** *(NEW — Spark Baby Dragon)*
+  - 🐸 **Boba** *(NEW — Mega-Hop Froggy)*
+  - 🤖 **Tiko** *(NEW — Retro Mini-Bot)*
+- **Switchable 2D Art & 3D Toy Modes:**
+  - **macOS:** Real hardware-accelerated **SceneKit 3D** collectible figurines with 3-point studio lighting + enhanced high-depth **2D** vector art.
+  - **Windows:** Crisp **2D** vector mode + glossy radial-lit volumetric **3D Toy** mode.
+- **Bilingual Thoughts & Conversations (English / ਪੰਜਾਬੀ):**
+  - Switch between **English** and **Punjabi (ਪੰਜਾਬੀ)** anytime from Deskling Studio or the Menu Bar!
+- **Interactive Multi-Buddy Mini-Stories & Live Display Reactivity:**
+  - 🎯 **Parachute Pop & Revenge Fight:** One buddy parachutes down, another pops their chute with cartoon pellets → POP! → angry march → wrestling match!
+  - 🤼 **Cute Wrestling & Body Slam:** Cartoon dust-cloud `POW!`/`BONK!` tumble, overhead lift, playful body slam, and laughs!
+  - 🏊 **Aquarium Screen Swim:** Put on swim goggles and swim across the middle of your display leaving bubbles behind.
+  - 🌀 **Magic Portal Warp:** Dive into a glowing portal and pop out on another window or box across your screen.
+  - 💬 **Buddy Conversations:** Back-and-forth two-buddy chats in English or ਪੰਜਾਬੀ.
+  - 🎣 **Deep Cliff-Edge Fishing:** Buddies detect real cliff drops and cast long visible lines deep down the screen with ripples and fish silhouettes.
+  - ⚡ **Live Activity Reactions:** Reacts to fast typing, chasing your mouse cursor, dragging a window ("Whoa! Earthquake!"), and active apps (coding, music, video).
+- **Full Native Deskling Studio App + Scrollable Menu Bar Popover:**
+  - Opening Deskling from the Dock (macOS) or System Tray (Windows) opens the clean **Deskling Studio** window with a spacious 3×3 grid for all 9 characters, 2D/3D switch, English/ਪੰਜਾਬੀ switch, and one-click Story triggers.
+  - Compact scrollable macOS Menu Bar popover ensures all 9 characters fit cleanly on every MacBook display.
+- **Now Available for Both macOS AND Windows!**
 
-### Option 1: One-Command Installable `.dmg` Build
-```bash
-chmod +x scripts/build-app.sh scripts/build-dmg.sh
-./scripts/build-dmg.sh
-```
-Open `dist/Deskling-1.0.0.dmg` and drag **Deskling.app** into **Applications**!
+---
 
-For a **Universal Binary (Apple Silicon + Intel)** ready for release:
+## Download & Install
+
+Grab the latest pre-built installers directly from [GitHub Releases](https://github.com/happythind/Deskling/releases/latest):
+
+### macOS (macOS 13 Ventura or newer — Apple Silicon & Intel Universal)
+- Download **`Deskling-v2.0.0-macOS.dmg`**, open it, and drag **Deskling.app** into **Applications**.
+- Or run this 1-line auto-installer in Terminal:
+  ```bash
+  curl -L https://github.com/happythind/Deskling/releases/download/v2.0.0/Deskling-v2.0.0-macOS.dmg -o /tmp/Deskling.dmg && hdiutil attach /tmp/Deskling.dmg -nobrowse -quiet && rm -rf /Applications/Deskling.app && cp -R "/Volumes/Deskling v2.0.0/Deskling.app" /Applications/ && hdiutil detach "/Volumes/Deskling v2.0.0" -quiet && xattr -cr /Applications/Deskling.app && open /Applications/Deskling.app
+  ```
+- Enable **Accessibility** (`System Settings → Privacy & Security → Accessibility → Deskling`) so buddies can sense buttons, icons, bars, and text across your entire display.
+
+### Windows (Windows 10 / 11 64-bit)
+- Download **`Deskling-v2.0.0-Windows-x64.exe`** and double-click to run! Zero installation or extra runtime required (standalone self-contained `.NET 8` WPF app).
+
+---
+
+## Building from Source
+
+### macOS
 ```bash
+swift test
 ./scripts/build-dmg.sh --universal
 ```
 
-### Option 2: Automated GitHub Releases (No Mac Required to Package!)
-Push this repository to GitHub and either trigger the **Build & Release macOS DMG** workflow manually or push a version tag (`git tag v1.0.0 && git push --tags`). GitHub Actions (`macos-14`) automatically runs `swift test`, compiles the Universal `Deskling.app`, packages `Deskling-1.0.0.dmg`, and publishes it to GitHub Releases.
-
-### Option 3: Developer ID Signing & Notarization (for Commercial Distribution)
-Pass your Apple Developer ID certificate identity:
-```bash
-./scripts/build-app.sh --universal --sign="Developer ID Application: Your Name (TEAMID)"
-./scripts/build-dmg.sh --universal
+### Windows
+```powershell
+dotnet publish Windows/DesklingWindows/DesklingWindows.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o dist-win
 ```
-Then notarize with `xcrun notarytool submit dist/Deskling-1.0.0.dmg ...` and staple with `xcrun stapler staple dist/Deskling-1.0.0.dmg`.
 
 ---
 
-## Architecture & Roadmap to v2.0 (3D Edition)
+## Architecture
 
-```
+```text
 Sources/
-├── DesklingCore/        # Pure Swift physics, ballistic jump solver, JourneyPlanner AI, multi-buddy world
-│                        # + CharacterRendererProtocol boundary
-└── DesklingApp/         # Native macOS WindowScanner, AccessibilityBoxScanner, Overlay NSPanel,
-                         # Character2DRenderer, SoundSynthesizer, Menu Bar & Preferences UI
+├── DesklingCore/        # Pure Swift physics, StoryDirector, JourneyPlanner, bilingual Localization, 9 species
+└── DesklingApp/         # Native macOS WindowScanner, AccessibilityBoxScanner, Character2DRenderer,
+                         # SceneKit3DOverlayView (3D), SoundSynthesizer, Deskling Studio & Menu Bar UI
+Windows/
+└── DesklingWindows/     # Native .NET 8 WPF Windows app (Win32 + UI Automation sensing, 2D/3D renderer,
+                         # StoryDirector, procedural WAV audio synth, Deskling Studio & System Tray)
 ```
-
-Because `DesklingCore` is completely decoupled behind `CharacterRendererProtocol`, **v2.0 (3D Edition)** will add a `SceneKit3DRenderer` sharing 100% of the existing physics, screen sensing, sound, and journey AI!
 
 ## License
 

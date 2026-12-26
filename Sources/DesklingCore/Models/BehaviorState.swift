@@ -32,9 +32,20 @@ public enum BehaviorState: String, Codable, Sendable {
     case barSliding
     case buttonBouncing
     case huggingLogo
+    // v2.0 Story Engine, Wrestling, Parachute Pop, Swimming & Portals!
+    case swimmingAcross
+    case portalDive
+    case shootingParachute
+    case plummeting
+    case wrestling
+    case liftingBuddy
+    case bodySlammed
+    case conversing
+    case chasingCursor
+    case cliffPeeking
 }
 
-/// Active desktop context inferred from frontmost application and user idle activity.
+/// Active desktop context inferred from frontmost application and live user activity.
 public enum ActiveAppCategory: String, Codable, Sendable {
     case general
     case coding    // Xcode, VS Code, Terminal, Cursor, IntelliJ
@@ -49,6 +60,8 @@ public struct DesktopContext: Equatable, Sendable {
     public var activeAppCategory: ActiveAppCategory
     public var userIdleSeconds: Double
     public var cursorPosition: Vec2
+    public var cursorSpeed: Double
+    public var isTypingFast: Bool
     public var isBatteryLow: Bool
 
     public init(
@@ -56,12 +69,16 @@ public struct DesktopContext: Equatable, Sendable {
         activeAppCategory: ActiveAppCategory = .general,
         userIdleSeconds: Double = 0,
         cursorPosition: Vec2 = .zero,
+        cursorSpeed: Double = 0,
+        isTypingFast: Bool = false,
         isBatteryLow: Bool = false
     ) {
         self.activeAppName = activeAppName
         self.activeAppCategory = activeAppCategory
         self.userIdleSeconds = userIdleSeconds
         self.cursorPosition = cursorPosition
+        self.cursorSpeed = cursorSpeed
+        self.isTypingFast = isTypingFast
         self.isBatteryLow = isBatteryLow
     }
 
@@ -91,7 +108,7 @@ public struct DesktopContext: Equatable, Sendable {
     }
 }
 
-/// Visual particle effect emitted by Deskling behaviors.
+/// Visual particle effect emitted by Deskling behaviors & stories.
 public enum ParticleKind: String, Sendable {
     case crumb
     case heart
@@ -107,6 +124,13 @@ public enum ParticleKind: String, Sendable {
     case paintDot
     case dizzyStar
     case fishSplash
+    // v2.0 Story Particles
+    case popPellet
+    case parachuteScrap
+    case bubble
+    case portalRing
+    case powBurst
+    case fireSpark
 }
 
 public struct Particle: Identifiable, Sendable {
@@ -148,6 +172,23 @@ public struct Particle: Identifiable, Sendable {
     }
 }
 
+/// Active glowing teleport portal rendered in 2D/3D overlays during portal-dive stories.
+public struct ActivePortal: Identifiable, Sendable {
+    public let id = UUID()
+    public var position: Vec2
+    public var age: Double = 0
+    public var lifetime: Double = 1.6
+    public var isExit: Bool = false
+
+    public init(position: Vec2, isExit: Bool = false, lifetime: Double = 1.6) {
+        self.position = position
+        self.isExit = isExit
+        self.lifetime = lifetime
+    }
+
+    public var isExpired: Bool { age >= lifetime }
+}
+
 /// Sound cues emitted by the pure core engine and synthesized by the platform audio engine.
 public enum SoundCue: Equatable, Sendable {
     case step(species: CharacterSpecies)
@@ -166,4 +207,11 @@ public enum SoundCue: Equatable, Sendable {
     case fishCatch
     case tripBoing
     case pushupPop
+    // v2.0 Story SFX
+    case popShot
+    case parachutePop
+    case wrestlePow
+    case splashSwim
+    case portalWhoosh
+    case chatBlip(species: CharacterSpecies)
 }

@@ -1,7 +1,8 @@
 import AppKit
 import DesklingCore
 
-/// Transparent 60 FPS overlay canvas that draws Desklings & particles and handles drag, throw, pet, and right-click actions.
+/// Transparent 60 FPS overlay canvas that draws 2D Desklings (when in 2D mode), glowing portals,
+/// particles, thought bubbles, debug boxes, and handles drag/drop-snap, petting, and right-click menus in BOTH 2D & 3D modes!
 @MainActor
 final class DesklingCanvasView: NSView {
     let world: DesklingWorld
@@ -12,7 +13,7 @@ final class DesklingCanvasView: NSView {
     private var lastDragPoint: Vec2 = .zero
     private var lastDragTimestamp: TimeInterval = 0
 
-    var onOpenSettings: (() -> Void)?
+    var onOpenStudio: (() -> Void)?
     var onDropProbe: ((Vec2) -> Surface?)?
 
     init(frame: NSRect, world: DesklingWorld) {
@@ -35,27 +36,25 @@ final class DesklingCanvasView: NSView {
 
         guard !world.settings.isPaused else { return }
 
-        // Optional visual debug overlay showing every sensed button, icon, logo, bar & letter!
         if world.settings.showSensedBoxesDebug {
             drawSensedBoxesDebug(in: ctx)
         }
 
-        // Render particles behind/around characters
+        // Draw active teleport portals & particles in both 2D and 3D modes
+        particleRenderer.drawPortals(world.portals, in: ctx)
         particleRenderer.draw(particles: world.particles, in: ctx)
 
-        // Render each live Deskling actor
         let size = CGFloat(world.settings.characterSize)
         let scale = size / 48.0
-        for actor in world.actors {
-            characterRenderer.draw(
-                actor: actor,
-                size: size,
-                context: world.context,
-                in: ctx
-            )
+
+        // Draw 2D vector characters only when in 2D mode (SceneKit3DOverlayView handles 3D figurines!)
+        if world.settings.renderDimension == .twoD {
+            for actor in world.actors {
+                characterRenderer.draw(actor: actor, size: size, context: world.context, in: ctx)
+            }
         }
 
-        // Render thought bubbles in a second pass with anti-overlap & screen clamping
+        // Anti-overlap thought bubbles on top of both 2D and 3D characters
         if world.settings.showThoughtBubbles {
             var placedBubbles: [CGRect] = []
             for actor in world.actors {
@@ -64,7 +63,7 @@ final class DesklingCanvasView: NSView {
                 if (actor.state == .parachuting && !actor.species.naturalGlider) || actor.state == .discoDancing {
                     extraHeight = 76 * scale
                 } else {
-                    extraHeight = 54 * scale
+                    extraHeight = 56 * scale
                 }
                 characterRenderer.drawThoughtBubble(
                     text: thought,
@@ -101,7 +100,7 @@ final class DesklingCanvasView: NSView {
         ctx.restoreGState()
     }
 
-    // MARK: - Mouse Interaction (Pick up, Toss, Drop-Snap, Pet, Right-Click Menu)
+    // MARK: - Mouse Interaction
 
     override func mouseDown(with event: NSEvent) {
         let pt = convertToVec2(event)
@@ -109,7 +108,7 @@ final class DesklingCanvasView: NSView {
         draggedActor = actor
         lastDragPoint = pt
         lastDragTimestamp = event.timestamp
-        actor.beginDrag(at: pt) { [weak self] cue in
+        actor.beginDrag(at: pt, language: world.settings.language) { [weak self] cue in
             guard let self, self.world.settings.soundEnabled else { return }
             self.world.onSoundCue?(cue)
         }
@@ -119,10 +118,7 @@ final class DesklingCanvasView: NSView {
         guard let actor = draggedActor else { return }
         let pt = convertToVec2(event)
         let dt = max(0.008, event.timestamp - lastDragTimestamp)
-        let vel = Vec2(
-            x: (pt.x - lastDragPoint.x) / dt,
-            y: (pt.y - lastDragPoint.y) / dt
-        )
+        let vel = Vec2(x: (pt.x - lastDragPoint.x) / dt, y: (pt.y - lastDragPoint.y) / dt)
         actor.updateDrag(to: pt, velocity: vel)
         lastDragPoint = pt
         lastDragTimestamp = event.timestamp
@@ -132,12 +128,11 @@ final class DesklingCanvasView: NSView {
         guard let actor = draggedActor else { return }
         draggedActor = nil
         let dropPt = convertToVec2(event)
-
-        // Probe the exact icon, logo, button, bar, or text underneath the drop point!
         let probed = onDropProbe?(dropPt) ?? world.bestDropSurface(near: dropPt)
         actor.endDrag(
             snappedSurface: probed,
-            characterSize: world.settings.characterSize
+            characterSize: world.settings.characterSize,
+            language: world.settings.language
         ) { [weak self] cue in
             guard let self, self.world.settings.soundEnabled else { return }
             self.world.onSoundCue?(cue)
@@ -154,79 +149,52 @@ final class DesklingCanvasView: NSView {
         menu.addItem(header)
         menu.addItem(.separator())
 
-        let feedItem = NSMenuItem(title: "Feed \(actor.species.favoriteSnackName)", action: #selector(handleFeedActor(_:)), keyEquivalent: "")
-        feedItem.target = self; feedItem.representedObject = actor; menu.addItem(feedItem)
-
-        let chaiItem = NSMenuItem(title: "Chai Break ☕", action: #selector(handleChaiActor(_:)), keyEquivalent: "")
-        chaiItem.target = self; chaiItem.representedObject = actor; menu.addItem(chaiItem)
-
-        let partyItem = NSMenuItem(title: "Disco Party 🪩", action: #selector(handlePartyActor(_:)), keyEquivalent: "")
-        partyItem.target = self; partyItem.representedObject = actor; menu.addItem(partyItem)
-
-        let fishItem = NSMenuItem(title: "Go Fishing 🎣", action: #selector(handleFishActor(_:)), keyEquivalent: "")
-        fishItem.target = self; fishItem.representedObject = actor; menu.addItem(fishItem)
-
-        let jumpItem = NSMenuItem(title: "Hop to Another Window", action: #selector(handleJumpActor(_:)), keyEquivalent: "")
-        jumpItem.target = self; jumpItem.representedObject = actor; menu.addItem(jumpItem)
+        addItem(to: menu, title: "🎯 Parachute Pop Revenge!", action: #selector(handleParachutePop), obj: actor)
+        addItem(to: menu, title: "🤼 Cute Wrestling Match", action: #selector(handleWrestling), obj: actor)
+        addItem(to: menu, title: "🏊 Swim Across Screen", action: #selector(handleSwim(_:)), obj: actor)
+        addItem(to: menu, title: "🌀 Magic Portal Warp", action: #selector(handlePortal(_:)), obj: actor)
+        menu.addItem(.separator())
+        addItem(to: menu, title: "🎣 Deep Cliff Fishing", action: #selector(handleFishActor(_:)), obj: actor)
+        addItem(to: menu, title: "🪩 Disco Party", action: #selector(handlePartyActor(_:)), obj: actor)
+        addItem(to: menu, title: "☕ Hot Chai Break", action: #selector(handleChaiActor(_:)), obj: actor)
+        addItem(to: menu, title: "🍽️ Feed \(actor.species.favoriteSnackName)", action: #selector(handleFeedActor(_:)), obj: actor)
+        addItem(to: menu, title: "🦘 Hop to Another Box", action: #selector(handleJumpActor(_:)), obj: actor)
 
         if world.settings.bathroomAnticsEnabled {
-            let bathItem = NSMenuItem(title: "Sneaky Bathroom Break 🫣", action: #selector(handleBathroomActor(_:)), keyEquivalent: "")
-            bathItem.target = self; bathItem.representedObject = actor; menu.addItem(bathItem)
+            addItem(to: menu, title: "🫣 Sneaky Edge Break", action: #selector(handleBathroomActor(_:)), obj: actor)
         }
 
         menu.addItem(.separator())
-
-        let settingsItem = NSMenuItem(title: "Deskling Preferences…", action: #selector(handleOpenSettings), keyEquivalent: "")
-        settingsItem.target = self
-        menu.addItem(settingsItem)
-
+        addItem(to: menu, title: "Open Deskling Studio…", action: #selector(handleOpenStudio), obj: nil)
         NSMenu.popUpContextMenu(menu, with: event, for: self)
     }
 
-    @objc private func handleFeedActor(_ sender: NSMenuItem) {
-        guard let actor = sender.representedObject as? DesklingActor else { return }
-        actor.triggerEatNow { [weak self] cue in
-            guard let self, self.world.settings.soundEnabled else { return }
-            self.world.onSoundCue?(cue)
-        }
+    private func addItem(to menu: NSMenu, title: String, action: Selector, obj: Any?) {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+        item.target = self
+        item.representedObject = obj
+        menu.addItem(item)
     }
 
-    @objc private func handleChaiActor(_ sender: NSMenuItem) {
-        guard let actor = sender.representedObject as? DesklingActor else { return }
-        actor.triggerChaiBreak { [weak self] cue in
-            guard let self, self.world.settings.soundEnabled else { return }
-            self.world.onSoundCue?(cue)
-        }
+    @objc private func handleParachutePop() { world.triggerStory(.parachutePopRevenge) }
+    @objc private func handleWrestling()    { world.triggerStory(.cuteWrestling) }
+    @objc private func handleSwim(_ s: NSMenuItem) {
+        (s.representedObject as? DesklingActor)?.triggerSwimAcross(worldBounds: world.worldBounds, language: world.settings.language, emitSound: emitSound)
     }
-
-    @objc private func handlePartyActor(_ sender: NSMenuItem) {
-        guard let actor = sender.representedObject as? DesklingActor else { return }
-        actor.triggerDiscoParty { [weak self] cue in
-            guard let self, self.world.settings.soundEnabled else { return }
-            self.world.onSoundCue?(cue)
-        }
+    @objc private func handlePortal(_ s: NSMenuItem) {
+        (s.representedObject as? DesklingActor)?.triggerPortalWarp(surfaces: world.surfaces, worldBounds: world.worldBounds, language: world.settings.language, emitPortal: { [weak self] p in self?.world.spawnPortal(p) }, emitSound: emitSound)
     }
+    @objc private func handleFeedActor(_ s: NSMenuItem) { (s.representedObject as? DesklingActor)?.triggerEatNow(language: world.settings.language, emitSound: emitSound) }
+    @objc private func handleChaiActor(_ s: NSMenuItem) { (s.representedObject as? DesklingActor)?.triggerChaiBreak(language: world.settings.language, emitSound: emitSound) }
+    @objc private func handlePartyActor(_ s: NSMenuItem) { (s.representedObject as? DesklingActor)?.triggerDiscoParty(language: world.settings.language, emitSound: emitSound) }
+    @objc private func handleFishActor(_ s: NSMenuItem) { (s.representedObject as? DesklingActor)?.triggerFishing(surfaces: world.surfaces, language: world.settings.language) }
+    @objc private func handleJumpActor(_ s: NSMenuItem) { (s.representedObject as? DesklingActor)?.triggerPlayfulJump(surfaces: world.surfaces, language: world.settings.language, emitSound: emitSound) }
+    @objc private func handleBathroomActor(_ s: NSMenuItem) { (s.representedObject as? DesklingActor)?.triggerBathroomGag(surfaces: world.surfaces, language: world.settings.language) }
+    @objc private func handleOpenStudio() { onOpenStudio?() }
 
-    @objc private func handleFishActor(_ sender: NSMenuItem) {
-        guard let actor = sender.representedObject as? DesklingActor else { return }
-        actor.triggerFishing(surfaces: world.surfaces)
-    }
-
-    @objc private func handleJumpActor(_ sender: NSMenuItem) {
-        guard let actor = sender.representedObject as? DesklingActor else { return }
-        actor.triggerPlayfulJump(surfaces: world.surfaces) { [weak self] cue in
-            guard let self, self.world.settings.soundEnabled else { return }
-            self.world.onSoundCue?(cue)
-        }
-    }
-
-    @objc private func handleBathroomActor(_ sender: NSMenuItem) {
-        guard let actor = sender.representedObject as? DesklingActor else { return }
-        actor.triggerBathroomGag(surfaces: world.surfaces)
-    }
-
-    @objc private func handleOpenSettings() {
-        onOpenSettings?()
+    private func emitSound(_ cue: SoundCue) {
+        guard world.settings.soundEnabled else { return }
+        world.onSoundCue?(cue)
     }
 
     private func convertToVec2(_ event: NSEvent) -> Vec2 {

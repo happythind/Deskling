@@ -1,0 +1,232 @@
+<Window x:Class="DesklingWindows.StudioWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Deskling Studio v2.0"
+        Width="780"
+        Height="610"
+        MinWidth="700"
+        MinHeight="540"
+        WindowStartupLocation="CenterScreen"
+        Icon="Resources/AppIcon.ico"
+        Background="#0F172A"
+        Foreground="#F8FAFC"
+        FontFamily="Segoe UI, Nirmala UI">
+
+    <Window.Resources>
+        <Style TargetType="TabItem">
+            <Setter Property="Foreground" Value="#94A3B8" />
+            <Setter Property="Background" Value="#1E293B" />
+            <Setter Property="Margin" Value="0,0,6,6" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border x:Name="TabBg" Background="#1E293B" BorderBrush="#334155" BorderThickness="1" CornerRadius="10" Padding="14,7">
+                            <ContentPresenter ContentSource="Header" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="TabBg" Property="Background" Value="#0284C7" />
+                                <Setter TargetName="TabBg" Property="BorderBrush" Value="#38BDF8" />
+                                <Setter Property="Foreground" Value="#FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="TabBg" Property="BorderBrush" Value="#38BDF8" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="PillButton" TargetType="Button">
+            <Setter Property="Background" Value="#1E293B" />
+            <Setter Property="Foreground" Value="#F8FAFC" />
+            <Setter Property="BorderBrush" Value="#334155" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="12,7" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bg" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="9" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="#334155" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="StoryButton" TargetType="Button" BasedOn="{StaticResource PillButton}">
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Padding" Value="14,12" />
+            <Setter Property="Margin" Value="5" />
+            <Setter Property="Background" Value="#1E293B" />
+            <Setter Property="BorderBrush" Value="#38BDF8" />
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Header Bar -->
+        <Border Grid.Row="0" Background="#1E293B" CornerRadius="14" Padding="16,12" Margin="0,0,0,14" BorderBrush="#334155" BorderThickness="1">
+            <DockPanel LastChildFill="False">
+                <StackPanel DockPanel.Dock="Left" Orientation="Vertical">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="✨ Deskling Studio" FontSize="20" FontWeight="Bold" Foreground="#F8FAFC" />
+                        <Border Background="#0284C7" CornerRadius="10" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="v2.0" FontSize="11" FontWeight="Bold" Foreground="White" />
+                        </Border>
+                    </StackPanel>
+                    <TextBlock x:Name="SubtitleLabel" Text="9 Cute Buddies · 2D &amp; 3D Mode · English / ਪੰਜਾਬੀ" FontSize="12" Foreground="#94A3B8" Margin="0,3,0,0" />
+                </StackPanel>
+
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="Btn2D" Content="2D Art" Style="{StaticResource PillButton}" Margin="0,0,6,0" Click="OnClick2D" />
+                    <Button x:Name="Btn3D" Content="3D Toy" Style="{StaticResource PillButton}" Margin="0,0,12,0" Click="OnClick3D" />
+                    <Button x:Name="BtnLangEn" Content="EN" Style="{StaticResource PillButton}" Margin="0,0,6,0" Click="OnClickLangEn" />
+                    <Button x:Name="BtnLangPa" Content="ਪੰਜਾਬੀ" Style="{StaticResource PillButton}" Margin="0,0,12,0" Click="OnClickLangPa" />
+                    <Button x:Name="BtnPause" Content="⏸ Pause" Style="{StaticResource PillButton}" Click="OnClickPause" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Main Tabs -->
+        <TabControl Grid.Row="1" Background="Transparent" BorderThickness="0">
+            <!-- Tab 1: Crew & Look -->
+            <TabItem Header="🐾 Crew &amp; Look" FontSize="13" FontWeight="SemiBold" Padding="14,7">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="4,10,4,4">
+                    <StackPanel>
+                        <DockPanel Margin="4,0,4,8">
+                            <TextBlock x:Name="RosterTitle" Text="Choose up to 6 active buddies (9 total characters)" FontSize="13" FontWeight="SemiBold" Foreground="#CBD5E1" DockPanel.Dock="Left" />
+                            <TextBlock x:Name="ActiveCountLabel" Text="2 / 6 Active" FontSize="12" FontWeight="Bold" Foreground="#38BDF8" DockPanel.Dock="Right" />
+                        </DockPanel>
+
+                        <UniformGrid x:Name="CharacterGrid" Columns="3" Margin="0,0,0,16" />
+
+                        <Border Background="#1E293B" CornerRadius="12" Padding="14" BorderBrush="#334155" BorderThickness="1">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                    <DockPanel Margin="0,0,0,6">
+                                        <TextBlock Text="Buddy Size" FontWeight="SemiBold" Foreground="#E2E8F0" DockPanel.Dock="Left" />
+                                        <TextBlock x:Name="SizeValueLabel" Text="54 px" Foreground="#38BDF8" FontWeight="Bold" DockPanel.Dock="Right" />
+                                    </DockPanel>
+                                    <Slider x:Name="SizeSlider" Minimum="36" Maximum="86" Value="54" TickFrequency="2" IsSnapToTickEnabled="True" ValueChanged="OnSizeChanged" />
+
+                                    <CheckBox x:Name="ChkSound" Content="🔊 Cute Sound Effects" Foreground="#E2E8F0" Margin="0,12,0,6" IsChecked="True" Checked="OnOptionChanged" Unchecked="OnOptionChanged" />
+                                    <CheckBox x:Name="ChkBubbles" Content="💬 Bilingual Thought Bubbles" Foreground="#E2E8F0" Margin="0,4,0,6" IsChecked="True" Checked="OnOptionChanged" Unchecked="OnOptionChanged" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="1" Margin="16,0,0,0">
+                                    <CheckBox x:Name="ChkStories" Content="🎬 Auto Mini-Stories (Fights, Swim, Portals)" Foreground="#E2E8F0" Margin="0,6,0,8" IsChecked="True" Checked="OnOptionChanged" Unchecked="OnOptionChanged" />
+                                    <CheckBox x:Name="ChkBathroom" Content="🫣 Silly Bathroom Antics" Foreground="#E2E8F0" Margin="0,4,0,8" IsChecked="True" Checked="OnOptionChanged" Unchecked="OnOptionChanged" />
+                                    <CheckBox x:Name="ChkDebug" Content="🔍 Show Sensed Boxes &amp; Text Overlay" Foreground="#FACC15" Margin="0,4,0,0" IsChecked="False" Checked="OnOptionChanged" Unchecked="OnOptionChanged" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- Tab 2: Mini-Stories & Play -->
+            <TabItem Header="🎬 Stories &amp; Play" FontSize="13" FontWeight="SemiBold" Padding="14,7">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="4,10,4,4">
+                    <StackPanel>
+                        <TextBlock Text="Interactive Multi-Buddy Mini-Stories" FontSize="14" FontWeight="Bold" Foreground="#38BDF8" Margin="6,0,0,8" />
+                        <UniformGrid Columns="2" Margin="0,0,0,16">
+                            <Button Style="{StaticResource StoryButton}" Click="OnStoryParachute">
+                                <StackPanel>
+                                    <TextBlock Text="🎯 Parachute Pop &amp; Revenge Fight" FontWeight="Bold" FontSize="13" />
+                                    <TextBlock Text="Buddy shoots pop-pellets at parachute → POP → wrestling!" FontSize="11" Foreground="#94A3B8" TextWrapping="Wrap" Margin="0,3,0,0" />
+                                </StackPanel>
+                            </Button>
+
+                            <Button Style="{StaticResource StoryButton}" Click="OnStoryWrestle">
+                                <StackPanel>
+                                    <TextBlock Text="🤼 Cute Wrestling &amp; Body Slam" FontWeight="Bold" FontSize="13" />
+                                    <TextBlock Text="Dust cloud POW! fight, lift overhead, playful body slam!" FontSize="11" Foreground="#94A3B8" TextWrapping="Wrap" Margin="0,3,0,0" />
+                                </StackPanel>
+                            </Button>
+
+                            <Button Style="{StaticResource StoryButton}" Click="OnStorySwim">
+                                <StackPanel>
+                                    <TextBlock Text="🏊 Aquarium Screen Swim" FontWeight="Bold" FontSize="13" />
+                                    <TextBlock Text="Put on swim goggles and swim across the display with bubbles!" FontSize="11" Foreground="#94A3B8" TextWrapping="Wrap" Margin="0,3,0,0" />
+                                </StackPanel>
+                            </Button>
+
+                            <Button Style="{StaticResource StoryButton}" Click="OnStoryPortal">
+                                <StackPanel>
+                                    <TextBlock Text="🌀 Magic Portal Warp" FontWeight="Bold" FontSize="13" />
+                                    <TextBlock Text="Dive into a glowing portal and pop out on another window!" FontSize="11" Foreground="#94A3B8" TextWrapping="Wrap" Margin="0,3,0,0" />
+                                </StackPanel>
+                            </Button>
+
+                            <Button Style="{StaticResource StoryButton}" Click="OnStoryChat">
+                                <StackPanel>
+                                    <TextBlock Text="💬 Buddy Conversation (EN / ਪੰਜਾਬੀ)" FontWeight="Bold" FontSize="13" />
+                                    <TextBlock Text="Two buddies chat back and forth in your selected language!" FontSize="11" Foreground="#94A3B8" TextWrapping="Wrap" Margin="0,3,0,0" />
+                                </StackPanel>
+                            </Button>
+
+                            <Button Style="{StaticResource StoryButton}" Click="OnActionFish">
+                                <StackPanel>
+                                    <TextBlock Text="🎣 Deep Cliff-Edge Fishing" FontWeight="Bold" FontSize="13" />
+                                    <TextBlock Text="Cast a long deep fishing line off the current ledge!" FontSize="11" Foreground="#94A3B8" TextWrapping="Wrap" Margin="0,3,0,0" />
+                                </StackPanel>
+                            </Button>
+                        </UniformGrid>
+
+                        <TextBlock Text="Quick Crew Antics" FontSize="14" FontWeight="Bold" Foreground="#F472B6" Margin="6,0,0,8" />
+                        <UniformGrid Columns="4">
+                            <Button Content="🪩 Disco Party" Style="{StaticResource PillButton}" Margin="5" Click="OnActionDisco" />
+                            <Button Content="☕ Masala Chai" Style="{StaticResource PillButton}" Margin="5" Click="OnActionChai" />
+                            <Button Content="🍽️ Feed Snack" Style="{StaticResource PillButton}" Margin="5" Click="OnActionFeed" />
+                            <Button Content="🦘 Hop to Box" Style="{StaticResource PillButton}" Margin="5" Click="OnActionJump" />
+                        </UniformGrid>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- Tab 3: Sensing & Tips -->
+            <TabItem Header="🔍 Sensing &amp; Tips" FontSize="13" FontWeight="SemiBold" Padding="14,7">
+                <Border Background="#1E293B" CornerRadius="12" Padding="18" Margin="4,10,4,4" BorderBrush="#334155" BorderThickness="1">
+                    <StackPanel>
+                        <TextBlock Text="Live Windows Desktop Sensing" FontSize="15" FontWeight="Bold" Foreground="#38BDF8" Margin="0,0,0,8" />
+                        <TextBlock x:Name="SensingStatsLabel" Text="Scanning Windows, Taskbar, buttons, bars, icons, and text..." FontSize="13" Foreground="#E2E8F0" Margin="0,0,0,14" />
+
+                        <TextBlock Text="How to Play with Your Desklings:" FontSize="14" FontWeight="Bold" Foreground="#F8FAFC" Margin="0,4,0,8" />
+                        <TextBlock Text="• Drag any buddy and drop them gently onto any Desktop icon, browser bar, button, or text — they magnet-snap onto it!" Foreground="#CBD5E1" TextWrapping="Wrap" Margin="0,0,0,6" />
+                        <TextBlock Text="• Wiggle your mouse gently over a buddy to pet them for hearts and giggles." Foreground="#CBD5E1" TextWrapping="Wrap" Margin="0,0,0,6" />
+                        <TextBlock Text="• Right-click any buddy directly on screen to launch Wrestling, Parachute Pop, Swimming, or Portal Warp!" Foreground="#CBD5E1" TextWrapping="Wrap" Margin="0,0,0,6" />
+                        <TextBlock Text="• Closing this Studio window keeps your Desklings playing in the background (re-open anytime from the System Tray icon)." Foreground="#CBD5E1" TextWrapping="Wrap" Margin="0,0,0,14" />
+
+                        <Button Content="🔍 Toggle Sensed Boxes Debug Overlay" Style="{StaticResource PillButton}" HorizontalAlignment="Left" Click="OnToggleDebugButton" />
+                    </StackPanel>
+                </Border>
+            </TabItem>
+        </TabControl>
+
+        <!-- Footer -->
+        <DockPanel Grid.Row="2" Margin="4,12,4,0">
+            <TextBlock Text="Right-click any buddy on your desktop for instant mini-stories · Deskling Open Source" FontSize="11.5" Foreground="#64748B" VerticalAlignment="Center" DockPanel.Dock="Left" />
+            <Button Content="Hide to Tray" Style="{StaticResource PillButton}" DockPanel.Dock="Right" Click="OnHideToTray" />
+        </DockPanel>
+    </Grid>
+</Window>

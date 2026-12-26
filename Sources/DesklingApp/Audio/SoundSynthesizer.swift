@@ -106,6 +106,24 @@ final class SoundSynthesizer {
 
         case .pushupPop:
             return makeTone(duration: 0.06, startFreq: 290, endFreq: 390, amp: 0.11, noiseMix: 0.10, sampleRate: sr)
+
+        case .popShot:
+            return makeTone(duration: 0.08, startFreq: 720, endFreq: 1180, amp: 0.18, noiseMix: 0.20, sampleRate: sr)
+
+        case .parachutePop:
+            return makeTone(duration: 0.14, startFreq: 480, endFreq: 120, amp: 0.26, noiseMix: 0.72, sampleRate: sr)
+
+        case .wrestlePow:
+            return makeTone(duration: 0.12, startFreq: 310, endFreq: 140, amp: 0.24, noiseMix: 0.55, sampleRate: sr)
+
+        case .splashSwim:
+            return makeTone(duration: 0.24, startFreq: 520, endFreq: 840, amp: 0.16, noiseMix: 0.58, sampleRate: sr)
+
+        case .portalWhoosh:
+            return makeTone(duration: 0.26, startFreq: 260, endFreq: 980, amp: 0.20, noiseMix: 0.25, sampleRate: sr)
+
+        case .chatBlip(let species):
+            return makeDoubleChirp(baseFreq: species.basePitchHz * 1.05, sampleRate: sr)
         }
     }
 

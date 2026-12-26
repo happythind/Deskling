@@ -90,7 +90,7 @@ final class AccessibilityBoxScanner {
     /// - Staggered screen-grid `AXUIElementCopyElementAtPosition` probing (catches Desktop icons, web logos, links & text at ANY depth!)
     /// - Finder Desktop icons scan
     /// - Deep BFS scan of the frontmost app window
-    func scanInteractiveSurfaces(screenFrame: NSRect, maxTotal: Int = 36) -> [Surface] {
+    func scanInteractiveSurfaces(screenFrame: NSRect, maxTotal: Int = 48) -> [Surface] {
         guard Self.isAccessibilityAuthorized else { return [] }
         let primaryHeight = Double(NSScreen.screens.first?.frame.height ?? screenFrame.height)
         let now = ProcessInfo.processInfo.systemUptime
@@ -102,7 +102,6 @@ final class AccessibilityBoxScanner {
 
         func appendIfNovel(_ surf: Surface) {
             guard collected.count < maxTotal, !seenKeys.contains(surf.id) else { return }
-            // Avoid near-duplicate overlapping boxes
             let duplicate = collected.contains { existing in
                 abs(existing.leftX - surf.leftX) < 10
                     && abs(existing.topY - surf.topY) < 10
@@ -113,25 +112,24 @@ final class AccessibilityBoxScanner {
             collected.append(surf)
         }
 
-        // Enable Chromium/Electron accessibility tree on the frontmost app so Chrome/VS Code/Slack expose buttons & text!
         if let frontApp = NSWorkspace.shared.frontmostApplication, frontApp.processIdentifier != ownPID {
             enableEnhancedAccessibilityIfNeeded(pid: frontApp.processIdentifier)
         }
 
-        // 2. Smart staggered screen-grid probe using AXUIElementCopyElementAtPosition (works at ANY depth + Desktop icons!)
+        // 2. Dense 8x6 staggered screen-grid probe using AXUIElementCopyElementAtPosition
         gridPhase = (gridPhase + 1) % 2
-        let cols = 6
-        let rows = 5
-        let insetX = Double(screenFrame.width) * 0.06
+        let cols = 8
+        let rows = 6
+        let insetX = Double(screenFrame.width) * 0.04
         let usableW = Double(screenFrame.width) - insetX * 2
-        let usableH = Double(screenFrame.height) - 120.0
+        let usableH = Double(screenFrame.height) - 110.0
         for row in 0..<rows {
             for col in 0..<cols {
                 if collected.count >= maxTotal { break }
                 let jitterX = (gridPhase == 0 ? 0.25 : 0.72)
-                let jitterY = (row % 2 == 0 ? 0.30 : 0.68)
+                let jitterY = (row % 2 == 0 ? 0.28 : 0.72)
                 let appKitX = Double(screenFrame.minX) + insetX + (Double(col) + jitterX) * (usableW / Double(cols))
-                let appKitY = Double(screenFrame.minY) + 84.0 + (Double(row) + jitterY) * (usableH / Double(rows))
+                let appKitY = Double(screenFrame.minY) + 74.0 + (Double(row) + jitterY) * (usableH / Double(rows))
                 let qx = Float(appKitX)
                 let qy = Float(primaryHeight - appKitY)
                 if let surf = probeSinglePoint(quartzX: qx, quartzY: qy, primaryHeight: primaryHeight, screenFrame: screenFrame) {

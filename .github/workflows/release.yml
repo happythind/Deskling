@@ -1,18 +1,15 @@
-name: Build & Release macOS DMG
+name: Build & Release Deskling (macOS + Windows)
 
 on:
   push:
-    branches: [main]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
 jobs:
   build-macos:
+    name: Build macOS Universal DMG
     runs-on: macos-latest
-    permissions:
-      contents: write
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -25,21 +22,79 @@ jobs:
 
       - name: Build Universal macOS App & DMG
         env:
-          DESKLING_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '1.0.0' }}
+          DESKLING_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'v2.0.0' }}
         run: |
           chmod +x scripts/build-app.sh scripts/build-dmg.sh
           ./scripts/build-app.sh --universal
           ./scripts/build-dmg.sh --universal
+          mv "dist/Deskling-${DESKLING_VERSION}.dmg" "dist/Deskling-${DESKLING_VERSION}-macOS.dmg"
+          ls -lh dist/
 
-      - name: Upload DMG artifact
+      - name: Upload macOS DMG artifact
         uses: actions/upload-artifact@v4
         with:
           name: Deskling-macOS-DMG
-          path: dist/*.dmg
+          path: dist/Deskling-*-macOS.dmg
 
-      - name: Publish GitHub Release on version tag
-        if: startsWith(github.ref, 'refs/tags/v')
+  build-windows:
+    name: Build Windows x64 Standalone EXE
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Publish Single-File Self-Contained Windows App
+        shell: pwsh
+        env:
+          DESKLING_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'v2.0.0' }}
+        run: |
+          dotnet publish Windows/DesklingWindows/DesklingWindows.csproj `
+            -c Release `
+            -r win-x64 `
+            --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -o dist-win
+          New-Item -ItemType Directory -Force -Path dist-win-release | Out-Null
+          Copy-Item "dist-win/Deskling.exe" "dist-win-release/Deskling-$env:DESKLING_VERSION-Windows-x64.exe"
+          Get-ChildItem dist-win-release
+
+      - name: Upload Windows EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Deskling-Windows-EXE
+          path: dist-win-release/Deskling-*-Windows-x64.exe
+
+  publish-release:
+    name: Publish Dual-Platform GitHub Release
+    needs: [build-macos, build-windows]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download macOS DMG
+        uses: actions/download-artifact@v4
+        with:
+          name: Deskling-macOS-DMG
+          path: release-assets
+
+      - name: Download Windows EXE
+        uses: actions/download-artifact@v4
+        with:
+          name: Deskling-Windows-EXE
+          path: release-assets
+
+      - name: List Release Assets
+        run: ls -lh release-assets/
+
+      - name: Create GitHub Release with macOS + Windows Downloads
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/*.dmg
+          files: release-assets/*
           generate_release_notes: true
