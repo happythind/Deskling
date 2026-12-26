@@ -6,6 +6,15 @@ Deskling brings adorable, ultra-lightweight desktop buddies onto your live macOS
 
 ---
 
+## Launch Trailer 🎬
+
+[![Deskling Launch Trailer](media/Deskling_YouTube_Thumbnail.png)](https://github.com/happythind/Deskling/releases/download/v2.0.0/Deskling_YouTube_Launch_Trailer.mp4)
+
+- 🎥 **Watch / Download 1080p Launch Trailer (MP4):** [`Deskling_YouTube_Launch_Trailer.mp4`](https://github.com/happythind/Deskling/releases/download/v2.0.0/Deskling_YouTube_Launch_Trailer.mp4)
+- 🖼️ **YouTube Thumbnail (1280×720 PNG):** [`Deskling_YouTube_Thumbnail.png`](https://github.com/happythind/Deskling/releases/download/v2.0.0/Deskling_YouTube_Thumbnail.png)
+
+---
+
 ## What's New in v2.0.0
 
 - **9 Unique Characters (Pick up to 6 active buddies at once!):**

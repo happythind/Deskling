@@ -78,6 +78,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Checkout media assets
+        uses: actions/checkout@v4
+
       - name: Download macOS DMG
         uses: actions/download-artifact@v4
         with:
@@ -90,10 +93,13 @@ jobs:
           name: Deskling-Windows-EXE
           path: release-assets
 
-      - name: List Release Assets
-        run: ls -lh release-assets/
+      - name: Copy Launch Video & Thumbnail
+        run: |
+          cp media/Deskling_YouTube_Launch_Trailer.mp4 release-assets/
+          cp media/Deskling_YouTube_Thumbnail.png release-assets/
+          ls -lh release-assets/
 
-      - name: Create GitHub Release with macOS + Windows Downloads
+      - name: Create GitHub Release with macOS + Windows Downloads & Launch Video
         uses: softprops/action-gh-release@v2
         with:
           files: release-assets/*

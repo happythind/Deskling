@@ -1,0 +1,28 @@
+name: Attach Launch Video to Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to attach media assets to"
+        required: true
+        default: "v2.0.0"
+
+jobs:
+  attach-media:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Upload Launch Trailer & Thumbnail to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.inputs.tag }}
+        run: |
+          gh release upload "$TAG" \
+            media/Deskling_YouTube_Launch_Trailer.mp4 \
+            media/Deskling_YouTube_Thumbnail.png \
+            --clobber
